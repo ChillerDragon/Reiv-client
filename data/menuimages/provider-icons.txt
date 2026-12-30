@@ -1,0 +1,7 @@
+Steam and Telegram icons (reiv-steam.png, reiv-telegram.png)
+Font Awesome Free 6.7.2 by Fonticons, Inc. https://fontawesome.com
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Colorized and converted to PNG from:
+https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/brands/steam.svg
+https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/brands/telegram.svg
+Brand names and trademarks belong to their respective owners.
