@@ -1,8 +1,7 @@
 // Обмен данными с API Reiv: профиль, статистика, друзья и каталог игроков.
 
 #include "reiv_sync.h"
-#include <engine/client.h>
-#include <engine/shared/config.h>
+
 #include "local_profile.h"
 
 #include <base/hash.h>
@@ -12,84 +11,88 @@
 #include <base/secure.h>
 #include <base/str.h>
 #include <base/time.h>
+
+#include <engine/client.h>
 #include <engine/external/json-parser/json.h>
 #include <engine/http.h>
+#include <engine/shared/config.h>
 #include <engine/shared/jsonwriter.h>
 #include <engine/storage.h>
+
 #include <game/version.h>
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
-#include <chrono>
-#include <thread>
 #include <ctime>
 #include <limits>
 #include <string_view>
+#include <thread>
 
 #if defined(CONF_FAMILY_WINDOWS)
-#include <windows.h>
 #include <wincrypt.h>
+#include <windows.h>
 #endif
 
 namespace
 {
-void Uuid(char (&aId)[37])
-{
-	unsigned char a[16];
-	secure_random_fill(a, sizeof(a));
-	a[6] = (a[6] & 15) | 64;
-	a[8] = (a[8] & 63) | 128;
-	str_format(aId, sizeof(aId), "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-		a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]);
-}
-void String(CJsonWriter &Json, const char *pKey, const char *pValue)
-{
-	Json.WriteAttribute(pKey);
-	Json.WriteStrValue(pValue);
-}
-void Int(CJsonWriter &Json, const char *pKey, int Value)
-{
-	Json.WriteAttribute(pKey);
-	Json.WriteIntValue(Value);
-}
-CReivSync::SPetProfile ParsePetProfile(const json_value &Pet)
-{
-	CReivSync::SPetProfile Result;
-	const auto Number = [&](const char *pKey) {
-		return Pet[pKey].type == json_integer ? std::max<int64_t>(0, Pet[pKey].u.integer) : int64_t{0};
-	};
-	Result.m_Level = std::min<int64_t>(Number("level"), 1000000);
-	Result.m_Xp = Number("xp");
-	Result.m_LevelStart = Number("level_start");
-	Result.m_NextLevel = Number("next_level");
-	Result.m_Body = Number("body") & 0xffffff;
-	Result.m_Feet = Number("feet") & 0xffffff;
-	Result.m_CustomColors = Pet["custom_colors"].type == json_boolean && Pet["custom_colors"].u.boolean;
-	Result.m_Visible = Pet["visible"].type == json_boolean && Pet["visible"].u.boolean;
-	if(Pet["name"].type == json_string)
-		Result.m_Name = static_cast<const char *>(Pet["name"]);
-	if(Pet["skin"].type == json_string)
-		Result.m_Skin = static_cast<const char *>(Pet["skin"]);
-	return Result;
-}
+	void Uuid(char (&aId)[37])
+	{
+		unsigned char a[16];
+		secure_random_fill(a, sizeof(a));
+		a[6] = (a[6] & 15) | 64;
+		a[8] = (a[8] & 63) | 128;
+		str_format(aId, sizeof(aId), "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+			a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]);
+	}
+	void String(CJsonWriter &Json, const char *pKey, const char *pValue)
+	{
+		Json.WriteAttribute(pKey);
+		Json.WriteStrValue(pValue);
+	}
+	void Int(CJsonWriter &Json, const char *pKey, int Value)
+	{
+		Json.WriteAttribute(pKey);
+		Json.WriteIntValue(Value);
+	}
+	CReivSync::SPetProfile ParsePetProfile(const json_value &Pet)
+	{
+		CReivSync::SPetProfile Result;
+		const auto Number = [&](const char *pKey) {
+			return Pet[pKey].type == json_integer ? std::max<int64_t>(0, Pet[pKey].u.integer) : int64_t{0};
+		};
+		Result.m_Level = std::min<int64_t>(Number("level"), 1000000);
+		Result.m_Xp = Number("xp");
+		Result.m_LevelStart = Number("level_start");
+		Result.m_NextLevel = Number("next_level");
+		Result.m_Body = Number("body") & 0xffffff;
+		Result.m_Feet = Number("feet") & 0xffffff;
+		Result.m_CustomColors = Pet["custom_colors"].type == json_boolean && Pet["custom_colors"].u.boolean;
+		Result.m_Visible = Pet["visible"].type == json_boolean && Pet["visible"].u.boolean;
+		if(Pet["name"].type == json_string)
+			Result.m_Name = static_cast<const char *>(Pet["name"]);
+		if(Pet["skin"].type == json_string)
+			Result.m_Skin = static_cast<const char *>(Pet["skin"]);
+		return Result;
+	}
 
-const char *Env(const char *pKey, const char *pFallback = "")
-{
-	const char *pValue = std::getenv(pKey);
-	return pValue && *pValue ? pValue : pFallback;
-}
-bool Write(IStorage *pStorage, const std::string &Path, const void *pData, unsigned Size, const void *pTail = nullptr, unsigned TailSize = 0)
-{
-	const auto Tmp = Path + ".tmp";
-	IOHANDLE File = pStorage->OpenFile(Tmp.c_str(), IOFLAG_WRITE, IStorage::TYPE_SAVE);
-	if(!File)
-		return false;
-	const bool Saved = io_write(File, pData, Size) == Size && (!TailSize || io_write(File, pTail, TailSize) == TailSize) && io_sync(File) == 0;
-	const bool Closed = io_close(File) == 0;
-	return Saved && Closed && pStorage->RenameFile(Tmp.c_str(), Path.c_str(), IStorage::TYPE_SAVE);
-}
+	const char *Env(const char *pKey, const char *pFallback = "")
+	{
+		const char *pValue = std::getenv(pKey);
+		return pValue && *pValue ? pValue : pFallback;
+	}
+	bool Write(IStorage *pStorage, const std::string &Path, const void *pData, unsigned Size, const void *pTail = nullptr, unsigned TailSize = 0)
+	{
+		const auto Tmp = Path + ".tmp";
+		IOHANDLE File = pStorage->OpenFile(Tmp.c_str(), IOFLAG_WRITE, IStorage::TYPE_SAVE);
+		if(!File)
+			return false;
+		const bool Saved = io_write(File, pData, Size) == Size && (!TailSize || io_write(File, pTail, TailSize) == TailSize) && io_sync(File) == 0;
+		const bool Closed = io_close(File) == 0;
+		return Saved && Closed && pStorage->RenameFile(Tmp.c_str(), Path.c_str(), IStorage::TYPE_SAVE);
+	}
 }
 
 void CReivSync::UpdatePetProfile(SPetProfile Pet)
@@ -107,15 +110,15 @@ CReivSync::~CReivSync()
 
 namespace
 {
-// The original endpoint remains a local state namespace so queued events and
-// Windows credentials survive the move to the same database on a new address.
-constexpr const char *LEGACY_STORE_SCOPE = "https://interruptedly-kernelless-elmo.ngrok-free.dev";
-constexpr const char *PUBLIC_REIV_ORIGIN = "https://141.147.13.224";
+	// The original endpoint remains a local state namespace so queued events and
+	// Windows credentials survive the move to the same database on a new address.
+	constexpr const char *LEGACY_STORE_SCOPE = "https://interruptedly-kernelless-elmo.ngrok-free.dev";
+	constexpr const char *PUBLIC_REIV_ORIGIN = "https://141.147.13.224";
 
-const char *StateScope(const std::string &Origin)
-{
-	return Origin == PUBLIC_REIV_ORIGIN ? LEGACY_STORE_SCOPE : Origin.c_str();
-}
+	const char *StateScope(const std::string &Origin)
+	{
+		return Origin == PUBLIC_REIV_ORIGIN ? LEGACY_STORE_SCOPE : Origin.c_str();
+	}
 }
 
 std::string CReivSync::ResolveOrigin(const char *pConfiguredOrigin)
@@ -185,7 +188,8 @@ void CReivSync::Init(IStorage *pStorage, CLocalProfile *pProfile, const char *pD
 	sha256_str(sha256(pScope, str_length(pScope)), aScope, sizeof(aScope));
 	m_File = std::string("rise-sync-") + aScope + "-" + pProfile->Id();
 	if(g_Config.m_ClReivIdentity)
-		m_File += g_Config.m_ClReivIdentity == 3 ? ".steam" : g_Config.m_ClReivIdentity == 2 ? ".google" : ".discord";
+		m_File += g_Config.m_ClReivIdentity == 3 ? ".steam" : g_Config.m_ClReivIdentity == 2 ? ".google" :
+												       ".discord";
 	Load();
 	LoadPlaytimeCache();
 	if(!g_Config.m_ClReivIdentity)
@@ -283,12 +287,12 @@ bool CReivSync::Save()
 
 namespace
 {
-struct SPlaytimeCache
-{
-	char m_aAccount[9]{};
-	std::array<uint64_t, 6> m_aModeSeconds{};
-	uint64_t m_TotalSeconds = 0;
-};
+	struct SPlaytimeCache
+	{
+		char m_aAccount[9]{};
+		std::array<uint64_t, 6> m_aModeSeconds{};
+		uint64_t m_TotalSeconds = 0;
+	};
 }
 
 void CReivSync::LoadPlaytimeCache()
@@ -692,7 +696,8 @@ void CReivSync::Handle(IHttp *pHttp)
 			return;
 		}
 		m_Blocked = true;
-		m_Status = Code == 403 && Request == ERequest::CHALLENGE ? "Reiv build is not authorized" : Code == 401 ? "Reiv sign-in was rejected" : "Reiv API rejected the request; queued statistics retained";
+		m_Status = Code == 403 && Request == ERequest::CHALLENGE ? "Reiv build is not authorized" : Code == 401 ? "Reiv sign-in was rejected" :
+															  "Reiv API rejected the request; queued statistics retained";
 		return;
 	}
 	std::unique_ptr<json_value, decltype(&json_value_free)> Root(p->ResultJson(), json_value_free);
@@ -825,7 +830,8 @@ void CReivSync::Handle(IHttp *pHttp)
 			m_SteamLinked = true;
 			const char *pPlaytime = J["playtime"];
 			m_Status = pPlaytime && str_comp(pPlaytime, "imported") == 0 ?
-				"Steam linked and playtime imported" : "Steam account linked";
+					   "Steam linked and playtime imported" :
+					   "Steam account linked";
 			Ask(pHttp, ERequest::PROFILE, "/v1/profile");
 			return;
 		}
@@ -985,7 +991,8 @@ void CReivSync::Handle(IHttp *pHttp)
 						m_vFriendBadges.emplace_back(static_cast<const char *>(Badges[Index]));
 			const auto Numeric = [](const json_value &Value) {
 				return Value.type == json_integer ? static_cast<double>(Value.u.integer) :
-					Value.type == json_double ? Value.u.dbl : -1.0;
+				       Value.type == json_double  ? Value.u.dbl :
+								    -1.0;
 			};
 			const auto &Daily = Friend["daily_playtime"];
 			m_FriendDaily = Numeric(Daily["seconds"]);
@@ -1107,7 +1114,8 @@ void CReivSync::Handle(IHttp *pHttp)
 						m_vFriendRequestNotices.emplace_back(FriendDisplayName(Entry.m_Id.c_str(), Entry.m_Name.c_str()));
 				}
 				Entry.m_Recent = Player["recent"].type == json_boolean && Player["recent"].u.boolean != 0;
-				Entry.m_RecentCount = Player["recent_count"].type == json_integer ? std::clamp<int64_t>(Player["recent_count"].u.integer, 0, 100) : Entry.m_Recent ? 1 : 0;
+				Entry.m_RecentCount = Player["recent_count"].type == json_integer ? std::clamp<int64_t>(Player["recent_count"].u.integer, 0, 100) : Entry.m_Recent ? 1 :
+																						     0;
 				if(Player["clan"].type == json_string)
 					Entry.m_Clan = static_cast<const char *>(Player["clan"]);
 				const auto &Appearance = Player["appearance"];
@@ -1161,7 +1169,8 @@ void CReivSync::Handle(IHttp *pHttp)
 			String(Json, "signature", aSignature);
 			String(Json, "nickname", m_Nickname.empty() ? "nameless tee" : m_Nickname.c_str());
 			if(g_Config.m_ClReivIdentity)
-				String(Json, "identity", g_Config.m_ClReivIdentity == 3 ? "steam" : g_Config.m_ClReivIdentity == 2 ? "google" : "discord");
+				String(Json, "identity", g_Config.m_ClReivIdentity == 3 ? "steam" : g_Config.m_ClReivIdentity == 2 ? "google" :
+																     "discord");
 		}
 		Json.EndObject();
 		auto Body = Json.GetOutputString();
@@ -1447,7 +1456,9 @@ void CReivSync::TickDirectory(IHttp *pHttp)
 			return;
 		std::unique_ptr<json_value, decltype(&json_value_free)> Root(
 			m_pDirectory->State() == EHttpState::DONE && m_pDirectory->StatusCode() == 200 ?
-				m_pDirectory->ResultJson() : nullptr, json_value_free);
+				m_pDirectory->ResultJson() :
+				nullptr,
+			json_value_free);
 		m_pDirectory.reset();
 		m_DirectoryFailed = !Root || (*Root)["players"].type != json_array;
 		m_DirectoryReady = !m_DirectoryFailed;
@@ -1560,7 +1571,8 @@ void CReivSync::TickCrashReports(IHttp *pHttp)
 		if(Code == 200)
 			Write(m_pStorage, m_CrashReportMarker, "1", 1);
 		m_pCrashReport.reset();
-		m_NextCrashScan = Now + (Code == 200 ? 3 : Code == 429 ? 3600 : 60);
+		m_NextCrashScan = Now + (Code == 200 ? 3 : Code == 429 ? 3600 :
+									 60);
 		return;
 	}
 	if(Now < m_NextCrashScan)
@@ -1578,8 +1590,7 @@ void CReivSync::TickCrashReports(IHttp *pHttp)
 			((str_startswith(pName, GAME_NAME "_assert_log_") && str_endswith(pName, ".txt")) ||
 				(str_find(pName, "_crash_log_") && str_endswith(pName, ".RTP"))))
 			static_cast<std::vector<SCandidate> *>(pUser)->push_back({pName, pInfo->m_TimeModified});
-		return 0;
-	}, &vFiles);
+		return 0; }, &vFiles);
 	std::sort(vFiles.begin(), vFiles.end(), [](const SCandidate &Left, const SCandidate &Right) {
 		return Left.m_Modified > Right.m_Modified;
 	});
@@ -1706,7 +1717,7 @@ void CReivSync::TickSteam(IHttp *pHttp)
 		}
 		m_SteamDeadline = Now + 300;
 		const std::string Body = "{\"port\":" + std::to_string(Address.port) +
-			(m_SteamLinkFlow ? ",\"link\":true}" : "}");
+					 (m_SteamLinkFlow ? ",\"link\":true}" : "}");
 		Ask(pHttp, ERequest::STEAM_START, "/v1/auth/steam/start", &Body);
 		return;
 	}
@@ -1765,8 +1776,8 @@ void CReivSync::TickSteam(IHttp *pHttp)
 	}
 	const bool Valid = StateMatches && !Code.empty() && Code.size() <= 2048;
 	const char *pResponse = Valid ?
-		"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to Reiv to finish signing in." :
-		"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nThis Steam sign-in request could not be matched.";
+					"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to Reiv to finish signing in." :
+					"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nThis Steam sign-in request could not be matched.";
 	net_tcp_send(m_SteamPeer, pResponse, str_length(pResponse));
 	net_tcp_close(std::exchange(m_SteamPeer, nullptr));
 	m_SteamIncoming.clear();
@@ -1795,67 +1806,67 @@ void CReivSync::TickSteam(IHttp *pHttp)
 
 namespace
 {
-using CCloudSettings = std::map<std::string, std::string>;
+	using CCloudSettings = std::map<std::string, std::string>;
 
-bool IsCloudSetting(std::string_view Name, int Flags)
-{
-	if((Flags & (CFGFLAG_SAVE | CFGFLAG_CLIENT)) != (CFGFLAG_SAVE | CFGFLAG_CLIENT) || (Flags & CFGFLAG_SERVER))
-		return false;
-	if(Name.starts_with("cl_bind_wheel_"))
-		return false;
-	for(const std::string_view Fragment : {"password", "token", "secret", "rcon", "auth", "_url", "ghost", "fifo"})
-		if(Name.find(Fragment) != std::string_view::npos)
-			return false;
-	for(const std::string_view Local : {"player_name", "dummy_name", "steam_name", "bindaddr", "logfile", "gfx_gpu_name",
-		    "cl_run_on_join", "cl_reiv_war_import", "cl_reiv_identity", "cl_reiv_account_choice", "cl_reiv_server_address",
-		    "cl_reiv_server_name", "cl_reiv_server_map", "ui_server_address", "br_filter_serveraddress"})
-		if(Name == Local)
-			return false;
-	return true;
-}
-
-template<typename T, typename TMin, typename TMax>
-void CloudSetting(CCloudSettings &Settings, const CCloudSettings *pApply, const char *pName, int Flags, T &Value, TMin Min, TMax Max)
-{
-	if(!IsCloudSetting(pName, Flags))
-		return;
-	if(pApply)
+	bool IsCloudSetting(std::string_view Name, int Flags)
 	{
-		const auto It = pApply->find(pName);
-		if(It != pApply->end())
+		if((Flags & (CFGFLAG_SAVE | CFGFLAG_CLIENT)) != (CFGFLAG_SAVE | CFGFLAG_CLIENT) || (Flags & CFGFLAG_SERVER))
+			return false;
+		if(Name.starts_with("cl_bind_wheel_"))
+			return false;
+		for(const std::string_view Fragment : {"password", "token", "secret", "rcon", "auth", "_url", "ghost", "fifo"})
+			if(Name.find(Fragment) != std::string_view::npos)
+				return false;
+		for(const std::string_view Local : {"player_name", "dummy_name", "steam_name", "bindaddr", "logfile", "gfx_gpu_name",
+			    "cl_run_on_join", "cl_reiv_war_import", "cl_reiv_identity", "cl_reiv_account_choice", "cl_reiv_server_address",
+			    "cl_reiv_server_name", "cl_reiv_server_map", "ui_server_address", "br_filter_serveraddress"})
+			if(Name == Local)
+				return false;
+		return true;
+	}
+
+	template<typename T, typename TMin, typename TMax>
+	void CloudSetting(CCloudSettings &Settings, const CCloudSettings *pApply, const char *pName, int Flags, T &Value, TMin Min, TMax Max)
+	{
+		if(!IsCloudSetting(pName, Flags))
+			return;
+		if(pApply)
 		{
-			T Parsed{};
-			const auto &Text = It->second;
-			const auto Result = std::from_chars(Text.data(), Text.data() + Text.size(), Parsed);
-			if(Result.ec == std::errc() && Result.ptr == Text.data() + Text.size())
+			const auto It = pApply->find(pName);
+			if(It != pApply->end())
 			{
-				Parsed = std::max(Parsed, static_cast<T>(Min));
-				if(Max != 0)
-					Parsed = std::min(Parsed, static_cast<T>(Max));
-				Value = Parsed;
+				T Parsed{};
+				const auto &Text = It->second;
+				const auto Result = std::from_chars(Text.data(), Text.data() + Text.size(), Parsed);
+				if(Result.ec == std::errc() && Result.ptr == Text.data() + Text.size())
+				{
+					Parsed = std::max(Parsed, static_cast<T>(Min));
+					if(Max != 0)
+						Parsed = std::min(Parsed, static_cast<T>(Max));
+					Value = Parsed;
+				}
 			}
 		}
+		Settings.emplace(pName, std::to_string(Value));
 	}
-	Settings.emplace(pName, std::to_string(Value));
-}
 
-template<size_t N>
-void CloudSetting(CCloudSettings &Settings, const CCloudSettings *pApply, const char *pName, int Flags, char (&aValue)[N])
-{
-	if(!IsCloudSetting(pName, Flags))
-		return;
-	if(pApply)
+	template<size_t N>
+	void CloudSetting(CCloudSettings &Settings, const CCloudSettings *pApply, const char *pName, int Flags, char (&aValue)[N])
 	{
-		const auto It = pApply->find(pName);
-		if(It != pApply->end() && It->second.size() < N && str_utf8_check(It->second.c_str()))
-			str_copy(aValue, It->second.c_str());
+		if(!IsCloudSetting(pName, Flags))
+			return;
+		if(pApply)
+		{
+			const auto It = pApply->find(pName);
+			if(It != pApply->end() && It->second.size() < N && str_utf8_check(It->second.c_str()))
+				str_copy(aValue, It->second.c_str());
+		}
+		Settings.emplace(pName, aValue);
 	}
-	Settings.emplace(pName, aValue);
-}
 
-CCloudSettings CurrentCloudSettings(const CCloudSettings *pApply = nullptr)
-{
-	CCloudSettings Settings;
+	CCloudSettings CurrentCloudSettings(const CCloudSettings *pApply = nullptr)
+	{
+		CCloudSettings Settings;
 #define MACRO_CONFIG_INT(Name, ScriptName, Def, Min, Max, Flags, Desc) CloudSetting(Settings, pApply, #ScriptName, Flags, g_Config.m_##Name, Min, Max);
 #define MACRO_CONFIG_COL(Name, ScriptName, Def, Flags, Desc) CloudSetting(Settings, pApply, #ScriptName, Flags, g_Config.m_##Name, 0, 0);
 #define MACRO_CONFIG_STR(Name, ScriptName, Len, Def, Flags, Desc) CloudSetting(Settings, pApply, #ScriptName, Flags, g_Config.m_##Name);
@@ -1863,33 +1874,33 @@ CCloudSettings CurrentCloudSettings(const CCloudSettings *pApply = nullptr)
 #undef MACRO_CONFIG_INT
 #undef MACRO_CONFIG_COL
 #undef MACRO_CONFIG_STR
-	return Settings;
-}
+		return Settings;
+	}
 
-CCloudSettings ReadCloudSettings(const json_value &Json)
-{
-	CCloudSettings Settings;
-	if(Json.type == json_object)
-		for(unsigned Index = 0; Index < Json.u.object.length; ++Index)
-		{
-			const auto &Entry = Json.u.object.values[Index];
-			if(Entry.value->type == json_string && Entry.value->u.string.length <= 4096 &&
-				static_cast<unsigned>(str_length(Entry.value->u.string.ptr)) == Entry.value->u.string.length &&
-				std::string_view(Entry.value->u.string.ptr).find_first_of("\r\n") == std::string_view::npos)
-				Settings.emplace(Entry.name, Entry.value->u.string.ptr);
-		}
-	return Settings;
-}
+	CCloudSettings ReadCloudSettings(const json_value &Json)
+	{
+		CCloudSettings Settings;
+		if(Json.type == json_object)
+			for(unsigned Index = 0; Index < Json.u.object.length; ++Index)
+			{
+				const auto &Entry = Json.u.object.values[Index];
+				if(Entry.value->type == json_string && Entry.value->u.string.length <= 4096 &&
+					static_cast<unsigned>(str_length(Entry.value->u.string.ptr)) == Entry.value->u.string.length &&
+					std::string_view(Entry.value->u.string.ptr).find_first_of("\r\n") == std::string_view::npos)
+					Settings.emplace(Entry.name, Entry.value->u.string.ptr);
+			}
+		return Settings;
+	}
 
-std::string WriteCloudSettings(const CCloudSettings &Settings)
-{
-	CJsonStringWriter Json;
-	Json.BeginObject();
-	for(const auto &[Key, Value] : Settings)
-		String(Json, Key.c_str(), Value.c_str());
-	Json.EndObject();
-	return Json.GetOutputString();
-}
+	std::string WriteCloudSettings(const CCloudSettings &Settings)
+	{
+		CJsonStringWriter Json;
+		Json.BeginObject();
+		for(const auto &[Key, Value] : Settings)
+			String(Json, Key.c_str(), Value.c_str());
+		Json.EndObject();
+		return Json.GetOutputString();
+	}
 }
 
 void CReivSync::TickSettings(IHttp *pHttp, bool Flush)
@@ -2103,7 +2114,7 @@ void CReivSync::Tick(IHttp *pHttp, const char *pNickname)
 		}
 		String(Json, "clan", g_Config.m_PlayerClan);
 		Json.WriteAttribute("skin_custom");
-        Json.WriteBoolValue(g_Config.m_ClPlayerUseCustomColor != 0);
+		Json.WriteBoolValue(g_Config.m_ClPlayerUseCustomColor != 0);
 		Int(Json, "skin_body", g_Config.m_ClPlayerColorBody & 0xffffff);
 		Int(Json, "skin_feet", g_Config.m_ClPlayerColorFeet & 0xffffff);
 		String(Json, "server", m_PresenceName.c_str());
@@ -2177,7 +2188,7 @@ void CReivSync::Tick(IHttp *pHttp, const char *pNickname)
 		Ask(pHttp, ERequest::CHALLENGE, "/v1/auth/challenge", &Body);
 	}
 	else if(Now >= m_NextStatsAttempt && (m_Force || m_State.m_BatchCount ||
-			Now - m_State.m_LastSync >= (m_PresenceAddress.empty() && m_vQueue.empty() ? 300 : 60)))
+						     Now - m_State.m_LastSync >= (m_PresenceAddress.empty() && m_vQueue.empty() ? 300 : 60)))
 	{
 		if(m_NicknameUpdate && !m_Nickname.empty() && m_Nickname != m_ServerNickname)
 		{

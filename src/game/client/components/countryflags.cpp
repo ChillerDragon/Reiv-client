@@ -2,9 +2,6 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "countryflags.h"
 
-#include <array>
-#include <cmath>
-
 #include <base/dbg.h>
 #include <base/io.h>
 #include <base/log.h>
@@ -15,6 +12,9 @@
 #include <engine/shared/config.h>
 #include <engine/shared/linereader.h>
 #include <engine/storage.h>
+
+#include <array>
+#include <cmath>
 
 bool CCountryFlags::CCountryFlag::operator<(const CCountryFlag &Other) const
 {

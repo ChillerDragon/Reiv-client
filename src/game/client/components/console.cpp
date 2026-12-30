@@ -678,7 +678,8 @@ bool CGameConsole::CInstance::OnInput(const IInput::CEvent &Event)
 		else if(Event.m_Key == KEY_MOUSE_WHEEL_UP || Event.m_Key == KEY_MOUSE_WHEEL_DOWN)
 		{
 			const auto *pInput = m_pGameConsole->Input();
-			const int Lines = pInput->KeyIsPressed(KEY_LALT) ? 8 : pInput->KeyIsPressed(KEY_RCTRL) ? 4 : 1;
+			const int Lines = pInput->KeyIsPressed(KEY_LALT) ? 8 : pInput->KeyIsPressed(KEY_RCTRL) ? 4 :
+														 1;
 			if(Event.m_Key == KEY_MOUSE_WHEEL_UP)
 				m_BacklogCurLine += GetLinesToScroll(-1, Lines);
 			else

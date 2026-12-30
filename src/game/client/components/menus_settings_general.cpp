@@ -1,8 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_scrollregion.h>
 
 #include <base/str.h>
 
@@ -11,8 +9,10 @@
 
 #include <game/client/components/menu_background.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
 void CMenus::RenderSettingsGeneralClassic(CUIRect MainView)
@@ -326,7 +326,6 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 			Client()->ViewFile(aBuf);
 		}
 		Ui()->DoToolTip(&s_ThemesButtonId, &DirectoryButton, Localize("Open the directory to add custom themes"));
-
 	}
 	s_List.End();
 }

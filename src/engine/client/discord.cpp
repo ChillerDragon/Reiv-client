@@ -124,7 +124,7 @@ public:
 		{
 			dbg_msg("discord", "activity update failed, error=%d", Result);
 			pSelf->m_Reconnect = Result == DiscordResult_InternalError ||
-				Result == DiscordResult_NotRunning || Result == DiscordResult_ServiceUnavailable;
+					     Result == DiscordResult_NotRunning || Result == DiscordResult_ServiceUnavailable;
 		}
 	}
 

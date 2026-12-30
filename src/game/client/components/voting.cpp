@@ -4,8 +4,6 @@
 
 #include <base/mem.h>
 #include <base/str.h>
-
-#include <cstring>
 #include <base/time.h>
 
 #include <engine/friends.h>
@@ -18,6 +16,8 @@
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
 #include <game/localization.h>
+
+#include <cstring>
 
 void CVoting::ConCallvote(IConsole::IResult *pResult, void *pUserData)
 {

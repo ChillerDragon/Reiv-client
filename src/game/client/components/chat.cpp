@@ -5,10 +5,6 @@
 
 #include "chat.h"
 
-#include <game/client/reiv_style.h>
-#include <game/client/reiv_system_chat.h>
-#include <game/client/reiv_sync.h>
-
 #include <base/color.h>
 #include <base/hash.h>
 #include <base/io.h>
@@ -18,18 +14,18 @@
 #include <base/time.h>
 
 #include <engine/editor.h>
-#include <engine/graphics.h>
-#include <engine/font_icons.h>
-#include <engine/http.h>
-#include <engine/shared/json.h>
-#include <engine/shared/jsonwriter.h>
 #include <engine/external/json-parser/json.h>
+#include <engine/font_icons.h>
+#include <engine/graphics.h>
+#include <engine/http.h>
 #include <engine/keys.h>
+#include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
 #include <engine/shared/csv.h>
-#include <engine/textrender.h>
-#include <engine/serverbrowser.h>
+#include <engine/shared/json.h>
+#include <engine/shared/jsonwriter.h>
 #include <engine/storage.h>
+#include <engine/textrender.h>
 
 #include <generated/protocol.h>
 #include <generated/protocol7.h>
@@ -39,80 +35,83 @@
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/skins.h>
 #include <game/client/components/sounds.h>
+#include <game/client/gameclient.h>
+#include <game/client/reiv_style.h>
+#include <game/client/reiv_sync.h>
+#include <game/client/reiv_system_chat.h>
 #include <game/client/ui.h>
 #include <game/client/ui_scrollregion.h>
-#include <game/client/gameclient.h>
 #include <game/localization.h>
 
-#include <string_view>
 #include <sstream>
+#include <string_view>
 #include <unordered_map>
 
 namespace
 {
-void AppendChatText(ITextRender *pTextRender, STextContainerIndex *pIndex, CTextCursor &Cursor, const char *pText, bool Translated)
-{
-	const auto Append = [&](const char *pPart) {
-		if(pIndex)
-			pTextRender->CreateOrAppendTextContainer(*pIndex, &Cursor, pPart);
-		else
-			pTextRender->TextEx(&Cursor, pPart);
-	};
-	if(Translated)
+	void AppendChatText(ITextRender *pTextRender, STextContainerIndex *pIndex, CTextCursor &Cursor, const char *pText, bool Translated)
 	{
-		pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
-		Append("\uF1AB");
-		pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
-		Append(" ");
-	}
-	std::string Plain;
-	for(const char *pNext = pText; *pNext;)
-	{
-		const char *pFirst = pNext;
-		const int Code = str_utf8_decode(&pNext);
-		if(Code == 0xfe0e || Code == 0xfe0f || Code == 0x200d || Code == 0x200b)
-			continue;
-		const char *pIcon = nullptr;
-		switch(Code)
+		const auto Append = [&](const char *pPart) {
+			if(pIndex)
+				pTextRender->CreateOrAppendTextContainer(*pIndex, &Cursor, pPart);
+			else
+				pTextRender->TextEx(&Cursor, pPart);
+		};
+		if(Translated)
 		{
-		case 0x1f30d:
-		case 0x1f30e:
-		case 0x1f30f:
-		case 0x1f310: pIcon = FontIcon::EARTH_AMERICAS; break;
-		case 0x1f5a4:
-		case 0x2665:
-		case 0x2764: pIcon = FontIcon::HEART; break;
-		default: break;
+			pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
+			Append("\uF1AB");
+			pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
+			Append(" ");
 		}
-		if(!pIcon)
+		std::string Plain;
+		for(const char *pNext = pText; *pNext;)
 		{
-			Plain.append(pFirst, pNext);
-			continue;
+			const char *pFirst = pNext;
+			const int Code = str_utf8_decode(&pNext);
+			if(Code == 0xfe0e || Code == 0xfe0f || Code == 0x200d || Code == 0x200b)
+				continue;
+			const char *pIcon = nullptr;
+			switch(Code)
+			{
+			case 0x1f30d:
+			case 0x1f30e:
+			case 0x1f30f:
+			case 0x1f310: pIcon = FontIcon::EARTH_AMERICAS; break;
+			case 0x1f5a4:
+			case 0x2665:
+			case 0x2764: pIcon = FontIcon::HEART; break;
+			default: break;
+			}
+			if(!pIcon)
+			{
+				Plain.append(pFirst, pNext);
+				continue;
+			}
+			if(!Plain.empty())
+			{
+				Append(Plain.c_str());
+				Plain.clear();
+			}
+			pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
+			Append(pIcon);
+			pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
 		}
 		if(!Plain.empty())
-		{
 			Append(Plain.c_str());
-			Plain.clear();
-		}
-		pTextRender->SetFontPreset(EFontPreset::ICON_FONT);
-		Append(pIcon);
-		pTextRender->SetFontPreset(EFontPreset::DEFAULT_FONT);
 	}
-	if(!Plain.empty())
-		Append(Plain.c_str());
-}
 
-struct SGameChatPopup
-{
-	uint64_t m_Sequence = 0;
-	int m_ClientId = -1;
-	int64_t m_Tick = 0;
-	std::string m_Name, m_Text, m_Hash, m_Address;
-} g_GameChatPopup;
-SPopupMenuId s_GameChatPopupId, s_GameChatReactionPickerId;
-CLineInputBuffered<64> s_GameChatEmojiQuery;
-CButtonContainer s_GameChatReplyButton;
-CButtonContainer s_aGameChatReactionButtons[4];
+	struct SGameChatPopup
+	{
+		uint64_t m_Sequence = 0;
+		int m_ClientId = -1;
+		int64_t m_Tick = 0;
+		std::string m_Name, m_Text, m_Hash, m_Address;
+	} g_GameChatPopup;
+	SPopupMenuId s_GameChatPopupId, s_GameChatReactionPickerId;
+	CLineInputBuffered<64> s_GameChatEmojiQuery;
+	CButtonContainer s_GameChatReplyButton;
+	CButtonContainer s_aGameChatReactionButtons[4];
 }
 
 char CChat::ms_aDisplayText[MAX_CHAT_LENGTH] = "";
@@ -476,7 +475,7 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 		const std::string Input = m_Input.GetString();
 		const std::string ReplyPrefix = m_GameChatReplyName.empty() ? std::string{} : m_GameChatReplyName + ": ";
 		const bool EmptyReply = m_GameChatReplySequence && str_startswith(Input.c_str(), ReplyPrefix.c_str()) &&
-			!*str_utf8_skip_whitespaces(Input.c_str() + ReplyPrefix.size());
+					!*str_utf8_skip_whitespaces(Input.c_str() + ReplyPrefix.size());
 		if(!EmptyReply)
 			SendChatQueued(Input.c_str());
 		m_GameChatReplySequence = 0;
@@ -984,7 +983,7 @@ void CChat::PollGameChatLinks()
 		if(Line.m_pGameChatAction && (Line.m_pGameChatAction->State() == EHttpState::DONE || Line.m_pGameChatAction->State() == EHttpState::ERROR || Line.m_pGameChatAction->State() == EHttpState::ABORTED))
 		{
 			const bool Success = Line.m_pGameChatAction->State() == EHttpState::DONE &&
-				Line.m_pGameChatAction->StatusCode() >= 200 && Line.m_pGameChatAction->StatusCode() < 300;
+					     Line.m_pGameChatAction->StatusCode() >= 200 && Line.m_pGameChatAction->StatusCode() < 300;
 			const int StatusCode = Line.m_pGameChatAction->StatusCode();
 			const EHttpState State = Line.m_pGameChatAction->State();
 			Line.m_pGameChatAction.reset();
@@ -1080,9 +1079,9 @@ void CChat::PollGameChatLinks()
 					if(Matches == 1 && pTarget)
 					{
 						const std::string Quote = std::string(pTarget->m_aName) + ": " + pTarget->m_aOriginalText;
-					char aQuote[160];
-					str_utf8_truncate(aQuote, sizeof(aQuote), Quote.c_str(), 112);
-					Line.m_GameChatReplyQuote = aQuote;
+						char aQuote[160];
+						str_utf8_truncate(aQuote, sizeof(aQuote), Quote.c_str(), 112);
+						Line.m_GameChatReplyQuote = aQuote;
 					}
 				}
 				if(Result)
@@ -1205,8 +1204,7 @@ CUi::EPopupMenuFunctionResult CChat::PopupGameChatContext(void *pContext, CUIRec
 		Props.m_Shadow = true;
 		Props.m_BackgroundColor = ReivStyle::SURFACE.WithAlpha(0.93f);
 		Props.m_BorderColor = ReivStyle::VIOLET.WithAlpha(0.30f);
-		pChat->Ui()->DoPopupMenu(&s_GameChatReactionPickerId, View.x, View.y, 245.0f, 218.0f, pChat,
-			[](void *pContext, CUIRect Box, bool) {
+		pChat->Ui()->DoPopupMenu(&s_GameChatReactionPickerId, View.x, View.y, 245.0f, 218.0f, pChat, [](void *pContext, CUIRect Box, bool) {
 				auto *pSelf = static_cast<CChat *>(pContext);
 				const auto It = std::find_if(std::begin(pSelf->m_aLines), std::end(pSelf->m_aLines), [](const CLine &Line) {
 					return Line.m_Initialized && Line.m_Sequence == g_GameChatPopup.m_Sequence && Line.m_GameChatEligible;
@@ -1257,8 +1255,7 @@ CUi::EPopupMenuFunctionResult CChat::PopupGameChatContext(void *pContext, CUIRec
 					}
 				}
 				s_Scroll.End();
-				return CUi::POPUP_KEEP_OPEN;
-			}, Props);
+				return CUi::POPUP_KEEP_OPEN; }, Props);
 	}
 	Row.Margin(1.5f, &Row);
 	ReivStyle::DrawProfileButton(Row, false, pChat->Ui()->MouseHovered(&Row), 4.0f);
@@ -1269,7 +1266,7 @@ CUi::EPopupMenuFunctionResult CChat::PopupGameChatContext(void *pContext, CUIRec
 static bool ChatMentionAt(const char *pLine, const char *pHit, size_t Length)
 {
 	return Length > 0 && (pLine == pHit || pHit[-1] == ' ') &&
-		(pHit[Length] == 0 || std::string_view(" .!,?:").find(pHit[Length]) != std::string_view::npos);
+	       (pHit[Length] == 0 || std::string_view(" .!,?:").find(pHit[Length]) != std::string_view::npos);
 }
 
 bool CChat::LineShouldHighlight(const char *pLine, const char *pName)
@@ -1394,9 +1391,9 @@ void CChat::AddLineWithTranslation(int ClientId, int Team, const char *pLine, bo
 			pLine = LocalizedSystemLine.c_str();
 	}
 	const bool PlayerMessage = ClientId >= 0 && ClientId != GameClient()->m_Snap.m_LocalClientId &&
-		(Team == 0 || Team == 1 || Team == 3) && g_Config.m_ClReivChatTranslate;
+				   (Team == 0 || Team == 1 || Team == 3) && g_Config.m_ClReivChatTranslate;
 	const bool MayTranslate = !TranslationHandled && PlayerMessage &&
-		Client()->State() == IClient::STATE_ONLINE && pLine[0] != '/';
+				  Client()->State() == IClient::STATE_ONLINE && pLine[0] != '/';
 
 	if(g_Config.m_ClChatBubbles && ClientId >= 0 && ClientId < MAX_CLIENTS &&
 		(Team == 0 || Team == 1 || Team == 3) && pLine[0] != '/' && Client()->State() == IClient::STATE_ONLINE)
@@ -1615,9 +1612,9 @@ void CChat::AddLineWithTranslation(int ClientId, int Team, const char *pLine, bo
 		CurrentLine.m_GameChatLocalServer = net_addr_is_local(&Address);
 	}
 	CurrentLine.m_GameChatEligible = (CurrentLine.m_GameChatLocalServer || GameClient()->m_LocalProfile.Sync().CloudGhostAccount()[0]) &&
-		Client()->State() == IClient::STATE_ONLINE && CurrentLine.m_ClientId >= 0 &&
-		CurrentLine.m_TeamNumber == 0 && CurrentLine.m_aName[0] && CurrentLine.m_aOriginalText[0] != '/' &&
-		CurrentLine.m_ClientId < MAX_CLIENTS && CurrentLine.m_aName[0] != '\0';
+					 Client()->State() == IClient::STATE_ONLINE && CurrentLine.m_ClientId >= 0 &&
+					 CurrentLine.m_TeamNumber == 0 && CurrentLine.m_aName[0] && CurrentLine.m_aOriginalText[0] != '/' &&
+					 CurrentLine.m_ClientId < MAX_CLIENTS && CurrentLine.m_aName[0] != '\0';
 	if(CurrentLine.m_GameChatEligible)
 		RequestGameChatObservation(CurrentLine);
 	if(CurrentLine.m_GameChatEligible && CurrentLine.m_ClientId == GameClient()->m_Snap.m_LocalClientId &&
@@ -2042,40 +2039,40 @@ void CChat::DrawWorldBubble(const SBubble &Bubble, vec2 Position, float Alpha, f
 
 namespace
 {
-std::string ChatLower(std::string_view Text)
-{
-	std::string Input(Text), Result(Text.size() * 2 + 1, '\0');
-	str_utf8_tolower(Input.c_str(), Result.data(), Result.size());
-	Result.resize(str_length(Result.c_str()));
-	return Result;
-}
+	std::string ChatLower(std::string_view Text)
+	{
+		std::string Input(Text), Result(Text.size() * 2 + 1, '\0');
+		str_utf8_tolower(Input.c_str(), Result.data(), Result.size());
+		Result.resize(str_length(Result.c_str()));
+		return Result;
+	}
 
-bool ChatWord(int Code)
-{
-	return (Code >= 'A' && Code <= 'Z') || (Code >= 'a' && Code <= 'z') ||
-		(Code >= 0x00c0 && Code <= 0x02af) || (Code >= 0x0370 && Code <= 0x052f) ||
-		(Code >= 0x0590 && Code <= 0x06ff) || (Code >= 0x0900 && Code <= 0x0e7f) ||
-		(Code >= 0x3040 && Code <= 0x30ff) || (Code >= 0x3400 && Code <= 0x9fff) ||
-		(Code >= 0xac00 && Code <= 0xd7af) ||
-		(Code >= '0' && Code <= '9') || Code == '_' || Code == '\'';
-}
+	bool ChatWord(int Code)
+	{
+		return (Code >= 'A' && Code <= 'Z') || (Code >= 'a' && Code <= 'z') ||
+		       (Code >= 0x00c0 && Code <= 0x02af) || (Code >= 0x0370 && Code <= 0x052f) ||
+		       (Code >= 0x0590 && Code <= 0x06ff) || (Code >= 0x0900 && Code <= 0x0e7f) ||
+		       (Code >= 0x3040 && Code <= 0x30ff) || (Code >= 0x3400 && Code <= 0x9fff) ||
+		       (Code >= 0xac00 && Code <= 0xd7af) ||
+		       (Code >= '0' && Code <= '9') || Code == '_' || Code == '\'';
+	}
 
-const char *WhisperBody(const char *pLine)
-{
-	const char *pCommand = str_utf8_skip_whitespaces(pLine);
-	const char *pRecipient = str_startswith(pCommand, "/w ");
-	if(!pRecipient)
-		pRecipient = str_startswith(pCommand, "/whisper ");
-	if(!pRecipient)
-		return nullptr;
-	pRecipient = str_utf8_skip_whitespaces(pRecipient);
-	const bool Quoted = *pRecipient == '"';
-	const char *pEnd = Quoted ? str_find(pRecipient + 1, "\"") : str_find(pRecipient, " ");
-	if(!pEnd || pEnd <= pRecipient + Quoted || (Quoted && pEnd[1] != ' '))
-		return nullptr;
-	const char *pBody = str_utf8_skip_whitespaces(pEnd + 1);
-	return *pBody ? pBody : nullptr;
-}
+	const char *WhisperBody(const char *pLine)
+	{
+		const char *pCommand = str_utf8_skip_whitespaces(pLine);
+		const char *pRecipient = str_startswith(pCommand, "/w ");
+		if(!pRecipient)
+			pRecipient = str_startswith(pCommand, "/whisper ");
+		if(!pRecipient)
+			return nullptr;
+		pRecipient = str_utf8_skip_whitespaces(pRecipient);
+		const bool Quoted = *pRecipient == '"';
+		const char *pEnd = Quoted ? str_find(pRecipient + 1, "\"") : str_find(pRecipient, " ");
+		if(!pEnd || pEnd <= pRecipient + Quoted || (Quoted && pEnd[1] != ' '))
+			return nullptr;
+		const char *pBody = str_utf8_skip_whitespaces(pEnd + 1);
+		return *pBody ? pBody : nullptr;
+	}
 }
 
 std::string CChat::ProtectChatText(CTranslation &Translation, const char *pLine, int ClientId)
@@ -2107,10 +2104,10 @@ std::string CChat::ProtectChatText(CTranslation &Translation, const char *pLine,
 	}
 	const auto IsBoundary = [](int Code) {
 		return str_utf8_isspace(Code) || Code == 0 ||
-			(Code > 0 && Code < 128 && std::string_view("@,:;.!?()[]{}<>/|+=-\"'").find(static_cast<char>(Code)) != std::string_view::npos) ||
-			(Code >= 0x3000 && Code <= 0x303f) ||
-			Code == 0xff01 || Code == 0xff0c || Code == 0xff1a || Code == 0xff1f ||
-			Code == 0x2018 || Code == 0x2019 || Code == 0x201c || Code == 0x201d;
+		       (Code > 0 && Code < 128 && std::string_view("@,:;.!?()[]{}<>/|+=-\"'").find(static_cast<char>(Code)) != std::string_view::npos) ||
+		       (Code >= 0x3000 && Code <= 0x303f) ||
+		       Code == 0xff01 || Code == 0xff0c || Code == 0xff1a || Code == 0xff1f ||
+		       Code == 0x2018 || Code == 0x2019 || Code == 0x201c || Code == 0x201d;
 	};
 	const auto MarkerFor = [&](std::string_view Value) {
 		std::string Marker = "ZXQ" + std::to_string(Translation.m_vNames.size()) + "QXZ";
@@ -2141,13 +2138,13 @@ std::string CChat::ProtectChatText(CTranslation &Translation, const char *pLine,
 				if(!Player.m_Active || Name.size() <= Match.size() || Name.size() > Rest.size())
 					continue;
 				const bool Mention = ChatMentionAt(Original.data(), Rest.data(), Name.size()) ||
-					(Offset > 0 && Original[Offset - 1] == '@' && (Name.size() == Rest.size() || IsBoundary(static_cast<unsigned char>(Rest[Name.size()]))));
+						     (Offset > 0 && Original[Offset - 1] == '@' && (Name.size() == Rest.size() || IsBoundary(static_cast<unsigned char>(Rest[Name.size()]))));
 				if(Mention && ChatLower(Rest.substr(0, Name.size())) == ChatLower(Name))
 					Match = Rest.substr(0, Name.size());
 			}
 			const auto Link = Rest.substr(0, Rest.find_first_of(" \t\r\n"));
 			const bool Domain = Link.find('.') != std::string_view::npos &&
-				(Link.ends_with(".org") || Link.ends_with(".net") || Link.ends_with(".com") || Link.ends_with(".gg"));
+					    (Link.ends_with(".org") || Link.ends_with(".net") || Link.ends_with(".com") || Link.ends_with(".gg"));
 			if(Domain || Rest.starts_with("https://") || Rest.starts_with("http://") || Rest.starts_with("www.") ||
 				(Rest.size() > 1 && (Rest[0] == '/' || Rest[0] == '@') && ChatWord(Rest[1])))
 			{
@@ -2183,7 +2180,7 @@ std::string CChat::ProtectChatText(CTranslation &Translation, const char *pLine,
 			}
 			const size_t Length = pNext - Rest.data();
 			const bool Symbol = Code >= 0x1f000 || Code == 0xfe0f || Code == 0x200d ||
-				(Code >= 0x2600 && Code <= 0x27ff);
+					    (Code >= 0x2600 && Code <= 0x27ff);
 			const auto Segment = Rest.substr(0, Length);
 			Protected += Symbol ? MarkerFor(Segment) : std::string(Segment);
 			Offset += Length;
@@ -2555,7 +2552,8 @@ void CChat::OnRender()
 	float RealMsgPaddingY = MessagePaddingY();
 	const ColorRGBA Background = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClChatBackgroundColor, true));
 	const float Expand = m_PrevShowChat && m_ExpandedSince ?
-		std::clamp((time_get() - m_ExpandedSince) / (0.18f * time_freq()), 0.0f, 1.0f) : 1.0f;
+				     std::clamp((time_get() - m_ExpandedSince) / (0.18f * time_freq()), 0.0f, 1.0f) :
+				     1.0f;
 	const vec2 UiToChat = vec2(Width, Height) / Ui()->Screen()->Size();
 	const vec2 ChatMouse = Ui()->MousePos() * UiToChat;
 

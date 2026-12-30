@@ -6,7 +6,6 @@
 #include <base/color.h>
 #include <base/vmath.h>
 
-
 class IGraphics;
 
 class CUIRect

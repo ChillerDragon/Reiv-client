@@ -3,7 +3,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
 
 #include <base/str.h>
 
@@ -11,6 +10,7 @@
 #include <engine/shared/config.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_scrollregion.h>
@@ -132,7 +132,6 @@ void CMenus::RenderSettingsGraphics(CUIRect MainView)
 				g_Config.m_GfxScreenHeight / G);
 			Ui()->DoLabel(&ModeLabel, aBuf, sc_FontSizeResListHeader, TEXTALIGN_MC);
 		}
-
 
 		s_ListBox.SetActive(!Ui()->IsPopupOpen());
 		s_ListBox.DoStart(sc_RowHeightResList, s_NumNodes, 1, 3, OldSelected, &ModeList);

@@ -1,6 +1,4 @@
 #include "menus.h"
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_scrollregion.h>
 
 #include <base/dbg.h>
 #include <base/str.h>
@@ -12,7 +10,9 @@
 #include <engine/textrender.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
 #include <chrono>

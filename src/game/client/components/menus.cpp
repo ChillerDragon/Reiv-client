@@ -5,24 +5,19 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 
 #include "menus.h"
+
 #include <base/hash.h>
+
 #include <engine/http.h>
 #include <engine/shared/json.h>
 #if defined(CONF_FAMILY_WINDOWS) && defined(CONF_ARCH_AMD64)
+#include <zlib.h>
+
 #include <filesystem>
 #include <fstream>
 #include <future>
 #include <unordered_set>
-#include <zlib.h>
 #endif
-
-
-#include <game/client/reiv_bay.h>
-#include <game/client/reiv_style.h>
-#include <game/client/ui_animation.h>
-#include <game/client/ui_visibility.h>
-
-#include <unordered_map>
 
 #include <base/color.h>
 #include <base/dbg.h>
@@ -57,13 +52,18 @@
 #include <game/client/components/menu_background.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
+#include <game/client/ui_animation.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_visibility.h>
 #include <game/localization.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <unordered_map>
 #include <vector>
 
 #if defined(CONF_FAMILY_WINDOWS) && defined(CONF_ARCH_AMD64)
@@ -76,238 +76,237 @@ using namespace std::chrono_literals;
 namespace
 {
 #if defined(CONF_FAMILY_WINDOWS) && defined(CONF_ARCH_AMD64)
-bool InstallReivUpdate(const std::string &Archive, const std::string &Installation, const std::string &Build, SHA256_DIGEST ExpectedHash)
-{
-	namespace fs = std::filesystem;
-	struct SFile
+	bool InstallReivUpdate(const std::string &Archive, const std::string &Installation, const std::string &Build, SHA256_DIGEST ExpectedHash)
 	{
-		fs::path m_Destination, m_Old, m_New;
-		bool m_Saved = false, m_Installed = false;
-	};
-	std::vector<SFile> vFiles;
-	const auto SafePath = [](const fs::path &Path) {
-		for(auto Part = Path; !Part.empty();)
+		namespace fs = std::filesystem;
+		struct SFile
 		{
-			const DWORD Flags = GetFileAttributesW(Part.c_str());
-			if(Flags != INVALID_FILE_ATTRIBUTES && (Flags & FILE_ATTRIBUTE_REPARSE_POINT))
-				return false;
-			const auto Parent = Part.parent_path();
-			if(Parent == Part)
-				break;
-			Part = Parent;
-		}
-		return true;
-	};
-	try
-	{
-		const auto Root = fs::u8path(Installation).lexically_normal();
-		char aAttempt[UUID_MAXSTRSIZE];
-		FormatUuid(RandomUuid(), aAttempt, sizeof(aAttempt));
-		const std::string Attempt = Build + "-" + aAttempt;
-		const auto Stage = Root / (".rise-stage-" + Attempt);
-		const auto Backup = Root / (".rise-backup-" + Attempt);
-		if(!SafePath(Root) || fs::exists(Stage) || fs::exists(Backup))
-			return false;
-
-		std::ifstream Input(fs::u8path(Archive), std::ios::binary | std::ios::ate);
-		const auto Length = Input.tellg();
-		if(Length < 30 || Length > 268435456)
-			return false;
-		std::vector<unsigned char> vZip(static_cast<size_t>(Length));
-		Input.seekg(0);
-		if(!Input.read(reinterpret_cast<char *>(vZip.data()), vZip.size()) ||
-			sha256_comp(sha256(vZip.data(), vZip.size()), ExpectedHash) != 0)
-			return false;
-		const auto U16 = [&](size_t At) -> unsigned {
-			return static_cast<unsigned>(vZip[At]) | (static_cast<unsigned>(vZip[At + 1]) << 8);
+			fs::path m_Destination, m_Old, m_New;
+			bool m_Saved = false, m_Installed = false;
 		};
-		const auto U32 = [&](size_t At) {
-			return U16(At) | (U16(At + 2) << 16);
+		std::vector<SFile> vFiles;
+		const auto SafePath = [](const fs::path &Path) {
+			for(auto Part = Path; !Part.empty();)
+			{
+				const DWORD Flags = GetFileAttributesW(Part.c_str());
+				if(Flags != INVALID_FILE_ATTRIBUTES && (Flags & FILE_ATTRIBUTE_REPARSE_POINT))
+					return false;
+				const auto Parent = Part.parent_path();
+				if(Parent == Part)
+					break;
+				Part = Parent;
+			}
+			return true;
 		};
-		std::unordered_set<std::string> Names;
-		size_t Total = 0, At = 0;
-		for(; At + 4 <= vZip.size() && U32(At) == 0x04034b50u;)
+		try
 		{
-			if(At + 30 > vZip.size() || (U16(At + 6) & ~0x800u))
-				return false;
-			const unsigned Method = U16(At + 8);
-			const unsigned Crc = U32(At + 14), Packed = U32(At + 18), Size = U32(At + 22);
-			const size_t NameSize = U16(At + 26);
-			const size_t Data = At + 30 + NameSize + U16(At + 28);
-			if(!NameSize || NameSize > 240 || Data > vZip.size() || Packed > vZip.size() - Data ||
-				Size > 67108864 || Total + Size > 536870912 || Names.size() >= 10000)
-				return false;
-			Total += Size;
-			const std::string Name(reinterpret_cast<const char *>(vZip.data() + At + 30), NameSize);
-			std::string Lower = Name;
-			for(char &Ch : Lower)
-				if(Ch >= 'A' && Ch <= 'Z')
-					Ch += 'a' - 'A';
-			if(Name.find_first_of("\\:<>|\"?*") != std::string::npos ||
-				std::any_of(Name.begin(), Name.end(), [](unsigned char Ch) { return Ch < 32; }) ||
-				!Names.insert(Lower).second)
-				return false;
-			const auto Relative = fs::u8path(Name);
-			for(const auto &Part : Relative)
-			{
-				const auto Encoded = Part.u8string();
-				const std::string Component(Encoded.begin(), Encoded.end());
-				if(Component.empty() || Component == "." || Component == ".." || Component.back() == '.' || Component.back() == ' ')
-					return false;
-				const auto Dot = Component.find('.');
-				const auto Stem = Component.substr(0, Dot);
-				if(str_comp_nocase(Stem.c_str(), "CON") == 0 || str_comp_nocase(Stem.c_str(), "PRN") == 0 ||
-					str_comp_nocase(Stem.c_str(), "AUX") == 0 || str_comp_nocase(Stem.c_str(), "NUL") == 0 ||
-					(Stem.size() == 4 && (str_startswith_nocase(Stem.c_str(), "COM") || str_startswith_nocase(Stem.c_str(), "LPT")) && Stem.back() >= '0' && Stem.back() <= '9'))
-					return false;
-			}
-			const bool Resource = Lower.starts_with("data/") &&
-				(Lower.ends_with(".png") || Lower.ends_with(".map") || Lower.ends_with(".json") ||
-					Lower.ends_with(".txt") || Lower.ends_with(".cfg") || Lower.ends_with(".spv") ||
-					Lower.ends_with(".vert") || Lower.ends_with(".frag") || Lower.ends_with(".ttf") ||
-					Lower.ends_with(".otf") || Lower.ends_with(".ttc") || Lower.ends_with(".wv") || Lower.ends_with(".rules"));
-			if(!Resource && Lower != "ddnet.exe" && Lower != "ddnet-server.exe" &&
-				!(Lower.find('/') == std::string::npos && Lower.ends_with(".dll")))
+			const auto Root = fs::u8path(Installation).lexically_normal();
+			char aAttempt[UUID_MAXSTRSIZE];
+			FormatUuid(RandomUuid(), aAttempt, sizeof(aAttempt));
+			const std::string Attempt = Build + "-" + aAttempt;
+			const auto Stage = Root / (".rise-stage-" + Attempt);
+			const auto Backup = Root / (".rise-backup-" + Attempt);
+			if(!SafePath(Root) || fs::exists(Stage) || fs::exists(Backup))
 				return false;
 
-			const auto Destination = Root / Relative;
-			const auto New = Stage / Relative;
-			if(!SafePath(Destination) || (fs::exists(Destination) && !fs::is_regular_file(Destination)))
+			std::ifstream Input(fs::u8path(Archive), std::ios::binary | std::ios::ate);
+			const auto Length = Input.tellg();
+			if(Length < 30 || Length > 268435456)
 				return false;
-			std::vector<unsigned char> vData(std::max(1u, Size));
-			if(Method == 0 && Packed == Size)
-				std::copy_n(vZip.begin() + Data, Size, vData.begin());
-			else if(Method == 8)
+			std::vector<unsigned char> vZip(static_cast<size_t>(Length));
+			Input.seekg(0);
+			if(!Input.read(reinterpret_cast<char *>(vZip.data()), vZip.size()) ||
+				sha256_comp(sha256(vZip.data(), vZip.size()), ExpectedHash) != 0)
+				return false;
+			const auto U16 = [&](size_t At) -> unsigned {
+				return static_cast<unsigned>(vZip[At]) | (static_cast<unsigned>(vZip[At + 1]) << 8);
+			};
+			const auto U32 = [&](size_t At) {
+				return U16(At) | (U16(At + 2) << 16);
+			};
+			std::unordered_set<std::string> Names;
+			size_t Total = 0, At = 0;
+			for(; At + 4 <= vZip.size() && U32(At) == 0x04034b50u;)
 			{
-				z_stream Stream{};
-				Stream.next_in = vZip.data() + Data;
-				Stream.avail_in = Packed;
-				Stream.next_out = vData.data();
-				Stream.avail_out = vData.size();
-				if(inflateInit2(&Stream, -MAX_WBITS) != Z_OK)
+				if(At + 30 > vZip.size() || (U16(At + 6) & ~0x800u))
 					return false;
-				const int Result = inflate(&Stream, Z_FINISH);
-				inflateEnd(&Stream);
-				if(Result != Z_STREAM_END || Stream.total_out != Size || Stream.total_in != Packed)
+				const unsigned Method = U16(At + 8);
+				const unsigned Crc = U32(At + 14), Packed = U32(At + 18), Size = U32(At + 22);
+				const size_t NameSize = U16(At + 26);
+				const size_t Data = At + 30 + NameSize + U16(At + 28);
+				if(!NameSize || NameSize > 240 || Data > vZip.size() || Packed > vZip.size() - Data ||
+					Size > 67108864 || Total + Size > 536870912 || Names.size() >= 10000)
 					return false;
+				Total += Size;
+				const std::string Name(reinterpret_cast<const char *>(vZip.data() + At + 30), NameSize);
+				std::string Lower = Name;
+				for(char &Ch : Lower)
+					if(Ch >= 'A' && Ch <= 'Z')
+						Ch += 'a' - 'A';
+				if(Name.find_first_of("\\:<>|\"?*") != std::string::npos ||
+					std::any_of(Name.begin(), Name.end(), [](unsigned char Ch) { return Ch < 32; }) ||
+					!Names.insert(Lower).second)
+					return false;
+				const auto Relative = fs::u8path(Name);
+				for(const auto &Part : Relative)
+				{
+					const auto Encoded = Part.u8string();
+					const std::string Component(Encoded.begin(), Encoded.end());
+					if(Component.empty() || Component == "." || Component == ".." || Component.back() == '.' || Component.back() == ' ')
+						return false;
+					const auto Dot = Component.find('.');
+					const auto Stem = Component.substr(0, Dot);
+					if(str_comp_nocase(Stem.c_str(), "CON") == 0 || str_comp_nocase(Stem.c_str(), "PRN") == 0 ||
+						str_comp_nocase(Stem.c_str(), "AUX") == 0 || str_comp_nocase(Stem.c_str(), "NUL") == 0 ||
+						(Stem.size() == 4 && (str_startswith_nocase(Stem.c_str(), "COM") || str_startswith_nocase(Stem.c_str(), "LPT")) && Stem.back() >= '0' && Stem.back() <= '9'))
+						return false;
+				}
+				const bool Resource = Lower.starts_with("data/") &&
+						      (Lower.ends_with(".png") || Lower.ends_with(".map") || Lower.ends_with(".json") ||
+							      Lower.ends_with(".txt") || Lower.ends_with(".cfg") || Lower.ends_with(".spv") ||
+							      Lower.ends_with(".vert") || Lower.ends_with(".frag") || Lower.ends_with(".ttf") ||
+							      Lower.ends_with(".otf") || Lower.ends_with(".ttc") || Lower.ends_with(".wv") || Lower.ends_with(".rules"));
+				if(!Resource && Lower != "ddnet.exe" && Lower != "ddnet-server.exe" &&
+					!(Lower.find('/') == std::string::npos && Lower.ends_with(".dll")))
+					return false;
+
+				const auto Destination = Root / Relative;
+				const auto New = Stage / Relative;
+				if(!SafePath(Destination) || (fs::exists(Destination) && !fs::is_regular_file(Destination)))
+					return false;
+				std::vector<unsigned char> vData(std::max(1u, Size));
+				if(Method == 0 && Packed == Size)
+					std::copy_n(vZip.begin() + Data, Size, vData.begin());
+				else if(Method == 8)
+				{
+					z_stream Stream{};
+					Stream.next_in = vZip.data() + Data;
+					Stream.avail_in = Packed;
+					Stream.next_out = vData.data();
+					Stream.avail_out = vData.size();
+					if(inflateInit2(&Stream, -MAX_WBITS) != Z_OK)
+						return false;
+					const int Result = inflate(&Stream, Z_FINISH);
+					inflateEnd(&Stream);
+					if(Result != Z_STREAM_END || Stream.total_out != Size || Stream.total_in != Packed)
+						return false;
+				}
+				else
+					return false;
+				if(crc32(0, vData.data(), Size) != Crc)
+					return false;
+				// Keep unchanged resources in place, including files used by other processes.
+				if(fs::exists(Destination) && fs::file_size(Destination) == Size)
+				{
+					std::ifstream Existing(Destination, std::ios::binary);
+					std::array<unsigned char, 16384> aChunk;
+					size_t Offset = 0;
+					while(Offset < Size)
+					{
+						const size_t Count = std::min(aChunk.size(), static_cast<size_t>(Size) - Offset);
+						if(!Existing.read(reinterpret_cast<char *>(aChunk.data()), Count) ||
+							!std::equal(aChunk.begin(), aChunk.begin() + Count, vData.begin() + Offset))
+							break;
+						Offset += Count;
+					}
+					if(Offset == Size)
+					{
+						At = Data + Packed;
+						continue;
+					}
+				}
+				fs::create_directories(New.parent_path());
+				std::ofstream Output(New, std::ios::binary | std::ios::trunc);
+				Output.write(reinterpret_cast<const char *>(vData.data()), Size);
+				Output.close();
+				if(!Output)
+					return false;
+				vFiles.push_back({Destination, Backup / Relative, New});
+				At = Data + Packed;
 			}
-			else
+			if(At + 4 > vZip.size() || U32(At) != 0x02014b50u ||
+				!Names.contains("ddnet.exe") || !Names.contains("data/rise-release.json"))
 				return false;
-			if(crc32(0, vData.data(), Size) != Crc)
-				return false;
-			// Keep unchanged resources in place, including files used by other processes.
-			if(fs::exists(Destination) && fs::file_size(Destination) == Size)
+
+			for(auto &File : vFiles)
 			{
-				std::ifstream Existing(Destination, std::ios::binary);
-				std::array<unsigned char, 16384> aChunk;
-				size_t Offset = 0;
-				while(Offset < Size)
+				fs::create_directories(File.m_Destination.parent_path());
+				if(fs::exists(File.m_Destination))
 				{
-					const size_t Count = std::min(aChunk.size(), static_cast<size_t>(Size) - Offset);
-					if(!Existing.read(reinterpret_cast<char *>(aChunk.data()), Count) ||
-						!std::equal(aChunk.begin(), aChunk.begin() + Count, vData.begin() + Offset))
-						break;
-					Offset += Count;
+					fs::create_directories(File.m_Old.parent_path());
+					fs::rename(File.m_Destination, File.m_Old);
+					File.m_Saved = true;
 				}
-				if(Offset == Size)
-				{
-					At = Data + Packed;
-					continue;
-				}
+				fs::rename(File.m_New, File.m_Destination);
+				File.m_Installed = true;
 			}
-			fs::create_directories(New.parent_path());
-			std::ofstream Output(New, std::ios::binary | std::ios::trunc);
-			Output.write(reinterpret_cast<const char *>(vData.data()), Size);
-			Output.close();
-			if(!Output)
-				return false;
-			vFiles.push_back({Destination, Backup / Relative, New});
-			At = Data + Packed;
+			return true;
 		}
-		if(At + 4 > vZip.size() || U32(At) != 0x02014b50u ||
-			!Names.contains("ddnet.exe") || !Names.contains("data/rise-release.json"))
+		catch(const std::exception &Error)
+		{
+			log_error("rise/update", "Could not install package: %s", Error.what());
+			for(auto It = vFiles.rbegin(); It != vFiles.rend(); ++It)
+			{
+				std::error_code ErrorCode;
+				if(It->m_Installed)
+					fs::remove(It->m_Destination, ErrorCode);
+				if(It->m_Saved)
+				{
+					fs::rename(It->m_Old, It->m_Destination, ErrorCode);
+					if(ErrorCode)
+						log_error("rise/update", "Could not restore a file from the update backup: %s", ErrorCode.message().c_str());
+				}
+			}
 			return false;
-
-		for(auto &File : vFiles)
-		{
-			fs::create_directories(File.m_Destination.parent_path());
-			if(fs::exists(File.m_Destination))
-			{
-				fs::create_directories(File.m_Old.parent_path());
-				fs::rename(File.m_Destination, File.m_Old);
-				File.m_Saved = true;
-			}
-			fs::rename(File.m_New, File.m_Destination);
-			File.m_Installed = true;
 		}
-		return true;
 	}
-	catch(const std::exception &Error)
-	{
-		log_error("rise/update", "Could not install package: %s", Error.what());
-		for(auto It = vFiles.rbegin(); It != vFiles.rend(); ++It)
-		{
-			std::error_code ErrorCode;
-			if(It->m_Installed)
-				fs::remove(It->m_Destination, ErrorCode);
-			if(It->m_Saved)
-			{
-				fs::rename(It->m_Old, It->m_Destination, ErrorCode);
-				if(ErrorCode)
-					log_error("rise/update", "Could not restore a file from the update backup: %s", ErrorCode.message().c_str());
-			}
-		}
-		return false;
-	}
-}
 #endif
 
-void DrawReivMenuBackground(IGraphics *pGraphics, const CUIRect &Screen, bool ShadeLeft = false)
-{
-	if(pGraphics->IsQuadBufferingEnabled() && pGraphics->IsConfigModernAPI())
+	void DrawReivMenuBackground(IGraphics *pGraphics, const CUIRect &Screen, bool ShadeLeft = false)
 	{
-		static const auto Start = time_get_nanoseconds();
-		const float Seconds = UiAnimation::Enabled() ? std::chrono::duration<float>(time_get_nanoseconds() - Start).count() : 0.0f;
-		const unsigned Ticks = static_cast<unsigned>(std::fmod(Seconds, 20.0f) * 256.0f);
+		if(pGraphics->IsQuadBufferingEnabled() && pGraphics->IsConfigModernAPI())
+		{
+			static const auto Start = time_get_nanoseconds();
+			const float Seconds = UiAnimation::Enabled() ? std::chrono::duration<float>(time_get_nanoseconds() - Start).count() : 0.0f;
+			const unsigned Ticks = static_cast<unsigned>(std::fmod(Seconds, 20.0f) * 256.0f);
+			pGraphics->TextureClear();
+			pGraphics->QuadsBegin();
+			pGraphics->SetColor((Ticks & 255u) / 255.0f, ((Ticks >> 8) & 255u) / 255.0f, ShadeLeft ? 1.0f : 0.5f, 1.0f);
+			pGraphics->QuadsSetSubset(-4.0f, 0.0f, -3.0f, 1.0f);
+			IGraphics::CQuadItem Quad(Screen.x, Screen.y, Screen.w, Screen.h);
+			pGraphics->QuadsDrawTL(&Quad, 1);
+			pGraphics->QuadsEnd();
+			return;
+		}
+		const ColorRGBA TopLeft(0.033f, 0.039f, 0.063f), TopRight(0.073f, 0.17f, 0.22f);
+		const ColorRGBA BottomLeft(0.10f, 0.087f, 0.17f), BottomRight(0.032f, 0.042f, 0.071f);
+		pGraphics->DrawRect4(Screen.x, Screen.y, Screen.w, Screen.h,
+			TopLeft, TopRight, BottomLeft, BottomRight, IGraphics::CORNER_NONE, 0.0f);
+		if(!ShadeLeft)
+			return;
+		const auto Shade = [](float T) { return ColorRGBA(0, 0, 0, 0.3744f * (1.0f - T * T * (3.0f - 2.0f * T))); };
+		constexpr int Segments = 128;
+		const float Width = Screen.w * 0.43f;
 		pGraphics->TextureClear();
 		pGraphics->QuadsBegin();
-		pGraphics->SetColor((Ticks & 255u) / 255.0f, ((Ticks >> 8) & 255u) / 255.0f, ShadeLeft ? 1.0f : 0.5f, 1.0f);
-		pGraphics->QuadsSetSubset(-4.0f, 0.0f, -3.0f, 1.0f);
-		IGraphics::CQuadItem Quad(Screen.x, Screen.y, Screen.w, Screen.h);
-		pGraphics->QuadsDrawTL(&Quad, 1);
+		for(int Segment = 0; Segment < Segments; ++Segment)
+		{
+			const float Left = static_cast<float>(Segment) / Segments;
+			const float Right = static_cast<float>(Segment + 1) / Segments;
+			pGraphics->SetColor4(Shade(Left), Shade(Right), Shade(Left), Shade(Right));
+			const IGraphics::CQuadItem Quad(Screen.x + Width * Left, Screen.y, Width / Segments, Screen.h);
+			pGraphics->QuadsDrawTL(&Quad, 1);
+		}
 		pGraphics->QuadsEnd();
-		return;
 	}
-	const ColorRGBA TopLeft(0.033f, 0.039f, 0.063f), TopRight(0.073f, 0.17f, 0.22f);
-	const ColorRGBA BottomLeft(0.10f, 0.087f, 0.17f), BottomRight(0.032f, 0.042f, 0.071f);
-	pGraphics->DrawRect4(Screen.x, Screen.y, Screen.w, Screen.h,
-		TopLeft, TopRight, BottomLeft, BottomRight, IGraphics::CORNER_NONE, 0.0f);
-	if(!ShadeLeft)
-		return;
-	const auto Shade = [](float T) { return ColorRGBA(0, 0, 0, 0.3744f * (1.0f - T * T * (3.0f - 2.0f * T))); };
-	constexpr int Segments = 128;
-	const float Width = Screen.w * 0.43f;
-	pGraphics->TextureClear();
-	pGraphics->QuadsBegin();
-	for(int Segment = 0; Segment < Segments; ++Segment)
+
+	float ReivSpaceTime()
 	{
-		const float Left = static_cast<float>(Segment) / Segments;
-		const float Right = static_cast<float>(Segment + 1) / Segments;
-		pGraphics->SetColor4(Shade(Left), Shade(Right), Shade(Left), Shade(Right));
-		const IGraphics::CQuadItem Quad(Screen.x + Width * Left, Screen.y, Width / Segments, Screen.h);
-		pGraphics->QuadsDrawTL(&Quad, 1);
+		static const auto Start = time_get_nanoseconds();
+		return UiAnimation::Enabled() ? std::chrono::duration<float>(time_get_nanoseconds() - Start).count() : 0.0f;
 	}
-	pGraphics->QuadsEnd();
-}
-
-float ReivSpaceTime()
-{
-	static const auto Start = time_get_nanoseconds();
-	return UiAnimation::Enabled() ? std::chrono::duration<float>(time_get_nanoseconds() - Start).count() : 0.0f;
-}
 
 }
-
 
 ColorRGBA CMenus::ms_GuiColor;
 ColorRGBA CMenus::ms_ColorTabbarInactiveOutgame;
@@ -590,7 +589,8 @@ int CMenus::DoButton_CheckBox_Common(const void *pId, const char *pText, const c
 		const bool Checked = *pBoxText == 'X';
 		const int Clicked = Ui()->DoButtonLogic(pId, 0, pRect, Flags);
 		static std::unordered_map<const void *, UiAnimation::CFloat> s_Switches;
-		const float Target = *pBoxText == 'O' ? 0.5f : Checked ? 1.0f : 0.0f;
+		const float Target = *pBoxText == 'O' ? 0.5f : Checked ? 1.0f :
+									 0.0f;
 		const float Position = s_Switches[pId].Update(time_get_nanoseconds(), Target, UiAnimation::TAB);
 		const bool Labeled = pText && *pText && pRect->w >= 70.0f;
 		const float Height = std::clamp(pRect->h - 3.0f, 6.0f, Labeled ? 20.0f : 12.0f);
@@ -677,8 +677,8 @@ bool CMenus::DoLine_RadioMenu(CUIRect &View, const char *pLabel, std::vector<CBu
 		if(g_Config.m_ClReivMenus)
 			Button.VMargin(2.0f, &Button);
 		if(g_Config.m_ClReivMenus ?
-			ReivStyle::Bay::Button(Ui(), Graphics(), &vButtonContainers[i], Button, vLabels[i], vValues[i] == Value ? ReivStyle::Bay::ERole::Selected : ReivStyle::Bay::ERole::Segment) :
-			DoButton_Menu(&vButtonContainers[i], vLabels[i], vValues[i] == Value, &Button, BUTTONFLAG_LEFT, nullptr, Corner))
+				ReivStyle::Bay::Button(Ui(), Graphics(), &vButtonContainers[i], Button, vLabels[i], vValues[i] == Value ? ReivStyle::Bay::ERole::Selected : ReivStyle::Bay::ERole::Segment) :
+				DoButton_Menu(&vButtonContainers[i], vLabels[i], vValues[i] == Value, &Button, BUTTONFLAG_LEFT, nullptr, Corner))
 		{
 			Pressed = true;
 			Value = vValues[i];
@@ -880,7 +880,8 @@ bool CMenus::DoReivProviderButton(CButtonContainer &Id, const CUIRect &Rect, ELo
 		static const auto s_Steam = Graphics()->LoadTexture("menuimages/reiv-steam.png", IStorage::TYPE_ALL);
 		static const auto s_Discord = Graphics()->LoadTexture("menuimages/reiv-discord.png", IStorage::TYPE_ALL);
 		static const auto s_Telegram = Graphics()->LoadTexture("menuimages/reiv-telegram.png", IStorage::TYPE_ALL);
-		const auto Texture = Provider == ELoginProvider::STEAM ? s_Steam : Provider == ELoginProvider::DISCORD ? s_Discord : s_Telegram;
+		const auto Texture = Provider == ELoginProvider::STEAM ? s_Steam : Provider == ELoginProvider::DISCORD ? s_Discord :
+															 s_Telegram;
 		const float BoxSize = std::min(Visual.h * 0.8f, 20.0f);
 		const bool Discord = Provider == ELoginProvider::DISCORD;
 		if(Discord)
@@ -913,8 +914,11 @@ bool CMenus::DoReivProviderButton(CButtonContainer &Id, const CUIRect &Rect, ELo
 bool CMenus::DoReivGameButton(CButtonContainer &Id, const CUIRect &Rect, const char *pText, const char *pIcon, bool Active, bool Primary, bool Danger)
 {
 	namespace Bay = ReivStyle::Bay;
-	const ColorRGBA Ink = Danger ? ColorRGBA(1.0f, 0.60f, 0.61f) : Primary ? Bay::Ink : Active ? Bay::Accent : ReivStyle::TEXT;
-	const CUIRect Visual = Bay::Face(Ui(), Graphics(), &Id, Rect, Primary ? Bay::ERole::Primary : Active ? Bay::ERole::Selected : Bay::ERole::Navigation);
+	const ColorRGBA Ink = Danger ? ColorRGBA(1.0f, 0.60f, 0.61f) : Primary ? Bay::Ink :
+							       Active          ? Bay::Accent :
+										 ReivStyle::TEXT;
+	const CUIRect Visual = Bay::Face(Ui(), Graphics(), &Id, Rect, Primary ? Bay::ERole::Primary : Active ? Bay::ERole::Selected :
+													       Bay::ERole::Navigation);
 	SLabelProperties Props;
 	Props.SetColor(Ink.WithMultipliedAlpha(Ui()->m_DrawOpacity));
 	CUIRect Caption = Visual;
@@ -1798,13 +1802,12 @@ void CMenus::Render()
 		else
 		{
 			const bool MessengerPage = m_MenuPage == PAGE_REIV_MESSENGER;
-			const bool CustomPage = m_MenuPage == PAGE_PROFILE || m_MenuPage == PAGE_REIV_FRIENDS || m_MenuPage == PAGE_REIV_WORKSHOP || MessengerPage || (g_Config.m_ClReivMenus && (m_MenuPage == PAGE_DEMOS || m_MenuPage == PAGE_SETTINGS ||
-				(m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5)));
+			const bool CustomPage = m_MenuPage == PAGE_PROFILE || m_MenuPage == PAGE_REIV_FRIENDS || m_MenuPage == PAGE_REIV_WORKSHOP || MessengerPage || (g_Config.m_ClReivMenus && (m_MenuPage == PAGE_DEMOS || m_MenuPage == PAGE_SETTINGS || (m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5)));
 			const bool OwnProfile = g_Config.m_ClReivMenus && m_MenuPage == PAGE_PROFILE && m_FriendProfileId.empty();
 			const bool Community = g_Config.m_ClReivMenus && (MessengerPage || (m_MenuPage == PAGE_REIV_FRIENDS && m_FriendProfileId.empty()));
 			const bool Workshop = g_Config.m_ClReivMenus && m_MenuPage == PAGE_REIV_WORKSHOP;
 			const bool SidebarSettings = OwnProfile || Community || Workshop || (g_Config.m_ClReivMenus && m_MenuPage == PAGE_DEMOS) ||
-				(CustomPage && (m_MenuPage == PAGE_SETTINGS || (m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5)));
+						     (CustomPage && (m_MenuPage == PAGE_SETTINGS || (m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5)));
 			const bool ReivHeaderVisible = !SidebarSettings && CustomPage && (g_Config.m_ClReivMenus || m_MenuPage == PAGE_REIV_FRIENDS || MessengerPage);
 			CUIRect TabBar, MainView;
 			Screen.HSplitTop(CustomPage ? 0.0f : 24.0f, &TabBar, &MainView);
@@ -1884,11 +1887,12 @@ void CMenus::Render()
 					Title.VSplitLeft(10.0f, nullptr, &Title);
 					Title.VSplitRight((m_MenuPage == PAGE_PROFILE || ViewingFriend) ? 163.0f : 58.0f, &Title, nullptr);
 					const char *pTitle = (m_MenuPage == PAGE_PROFILE || ViewingFriend) ? Localize("Profile") :
-					m_MenuPage == PAGE_REIV_FRIENDS ? Localize("Community") :
-							     MessengerPage ? Localize("Community") :
-							     m_MenuPage == PAGE_REIV_WORKSHOP ? Localize("Workshop") :
-							     m_MenuPage == PAGE_SETTINGS ? Localize("Settings") :
-							     m_MenuPage == PAGE_DEMOS ? Localize("Demos") : Localize("Servers");
+							     m_MenuPage == PAGE_REIV_FRIENDS               ? Localize("Community") :
+							     MessengerPage                                 ? Localize("Community") :
+							     m_MenuPage == PAGE_REIV_WORKSHOP              ? Localize("Workshop") :
+							     m_MenuPage == PAGE_SETTINGS                   ? Localize("Settings") :
+							     m_MenuPage == PAGE_DEMOS                      ? Localize("Demos") :
+													     Localize("Servers");
 					Ui()->DoLabel(&Title, pTitle, 17.0f, TEXTALIGN_ML);
 				}
 				else
@@ -1994,7 +1998,7 @@ void CMenus::Render()
 			if(ReivMenu)
 			{
 				const bool OwnPanels = Community || m_GamePage == PAGE_PLAYERS || m_GamePage == PAGE_SERVER_INFO || m_GamePage == PAGE_SETTINGS || m_GamePage == PAGE_NETWORK ||
-					m_GamePage == PAGE_DEMOS || (m_GamePage == PAGE_PROFILE && m_FriendProfileId.empty());
+						       m_GamePage == PAGE_DEMOS || (m_GamePage == PAGE_PROFILE && m_FriendProfileId.empty());
 				CUIRect Reveal = MainView;
 				if(m_GamePage == PAGE_GAME)
 					Reveal.h = g_Config.m_ClTouchControls ? 73.0f : 38.0f;
@@ -2075,7 +2079,6 @@ void CMenus::Render()
 		break;
 	}
 
-
 	Ui()->RenderPopupMenus();
 
 	// Prevent UI elements from being hovered while a key reader is active
@@ -2093,7 +2096,7 @@ void CMenus::Render()
 
 namespace
 {
-constexpr const char *DEFAULT_ONBOARDING_NICKNAME = "nameless tee";
+	constexpr const char *DEFAULT_ONBOARDING_NICKNAME = "nameless tee";
 }
 
 void CMenus::RenderReivOnboarding(CUIRect Screen)
@@ -2119,14 +2122,18 @@ void CMenus::RenderReivOnboarding(CUIRect Screen)
 	}
 
 	const float Width = std::min(Screen.w - 40, 510.0f);
-	const float Height = std::min(Screen.h - 40, Language || (Welcome && s_Credits) ? 470.0f : Welcome ? 315.0f : Account ? 392.0f : 286.0f);
+	const float Height = std::min(Screen.h - 40, Language || (Welcome && s_Credits) ? 470.0f : Welcome ? 315.0f :
+											   Account         ? 392.0f :
+													     286.0f);
 	CUIRect Card{Screen.Center().x - Width * 0.5f, Screen.Center().y - Height * 0.5f, Width, Height};
 	SoftShadow(Graphics(), Card, Large, 1);
 	Panel(Card, 1, Large);
 	CUIRect Content, Step, Title, Caption, Actions;
 	Card.Margin(22, &Content);
 	Content.HSplitTop(4, &Step, &Content);
-	const int Current = Language ? 0 : Welcome ? (s_Credits ? 2 : 1) : Nickname || Existing ? 3 : 4;
+	const int Current = Language ? 0 : Welcome      ? (s_Credits ? 2 : 1) :
+				   Nickname || Existing ? 3 :
+							  4;
 	const float Segment = (Step.w - 24) / 5;
 	for(int Index = 0; Index < 5; ++Index)
 	{
@@ -2141,8 +2148,11 @@ void CMenus::RenderReivOnboarding(CUIRect Screen)
 	Content.HSplitBottom(14, &Content, nullptr);
 
 	const char *pTitle = Language ? Localize("Language") :
-		Welcome ? (s_Credits ? Localize("Credits") : Localize("Welcome to DDNet")) : Nickname ? Localize("Nickname") :
-		Existing ? Localize("Existing Player") : Account ? Localize("Reiv account") : Localize("Guest account");
+			     Welcome  ? (s_Credits ? Localize("Credits") : Localize("Welcome to DDNet")) :
+			     Nickname ? Localize("Nickname") :
+			     Existing ? Localize("Existing Player") :
+			     Account  ? Localize("Reiv account") :
+					Localize("Guest account");
 	Ui()->DoLabel(&Title, pTitle, 23.0f, TEXTALIGN_ML, {.m_MaxWidth = Title.w});
 	const auto BodyText = [&](CUIRect Row, const char *pText, float Size = 13.0f) {
 		SLabelProperties Props;
@@ -2278,7 +2288,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 {
 	if(m_Popup == POPUP_REIV_ACCOUNT || m_Popup == POPUP_REIV_GUEST ||
 		(g_Config.m_ClReivMenus && (m_Popup == POPUP_LANGUAGE || m_Popup == POPUP_FIRST_LAUNCH ||
-			m_Popup == POPUP_REIV_NAME || m_Popup == POPUP_POINTS)))
+						   m_Popup == POPUP_REIV_NAME || m_Popup == POPUP_POINTS)))
 	{
 		RenderReivOnboarding(Screen);
 		return;
@@ -2390,8 +2400,8 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 	{
 		Box.Margin(150.0f, &Box);
 		const float Progress = m_QuitClosingAt ?
-			1.0f - std::clamp((time_get() - m_QuitClosingAt) / (0.16f * time_freq()), 0.0f, 1.0f) :
-			std::clamp((time_get() - m_WindowTransition) / (0.18f * time_freq()), 0.0f, 1.0f);
+					       1.0f - std::clamp((time_get() - m_QuitClosingAt) / (0.16f * time_freq()), 0.0f, 1.0f) :
+					       std::clamp((time_get() - m_WindowTransition) / (0.18f * time_freq()), 0.0f, 1.0f);
 		const float Ease = m_QuitClosingAt ? 1.0f - UiAnimation::EaseIn(1.0f - Progress) : UiAnimation::EaseIn(Progress);
 		const float Scale = 0.73f + 0.27f * Ease;
 		Box.x += Box.w * (1.0f - Scale) * 0.5f;
@@ -3310,8 +3320,9 @@ void CMenus::RenderReivConnection(const char *pDirectStage)
 	Card.HSplitTop(28.0f, &Row, &Card);
 	const auto &Server = Client()->ServerInfo();
 	const auto *pEntry = ServerBrowser()->Find(Client()->ServerAddress());
-	const char *pServer = Server.m_aName[0] ? Server.m_aName :
-		pEntry && pEntry->m_GotInfo && pEntry->m_Info.m_aName[0] ? pEntry->m_Info.m_aName : Client()->ConnectAddressString();
+	const char *pServer = Server.m_aName[0]                                        ? Server.m_aName :
+			      pEntry && pEntry->m_GotInfo && pEntry->m_Info.m_aName[0] ? pEntry->m_Info.m_aName :
+											 Client()->ConnectAddressString();
 	Label(Row, *pServer ? pServer : "—", 15.0f, ReivStyle::TEXT);
 
 	Card.HSplitTop(16.0f, nullptr, &Card);
@@ -3405,7 +3416,7 @@ void CMenus::RenderReivConnection(const char *pDirectStage)
 		static CButtonContainer s_Cancel;
 		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) ||
 			(ButtonHeight >= 1.0f && DoButton_Menu(&s_Cancel, Localize("Cancel"), 0, &Cancel, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f,
-				0.16f, ReivStyle::VIOLET.WithAlpha(0.20f + 0.13f * Ui()->ButtonHover(&s_Cancel)))))
+							 0.16f, ReivStyle::VIOLET.WithAlpha(0.20f + 0.13f * Ui()->ButtonHover(&s_Cancel)))))
 		{
 			Client()->Disconnect();
 			Ui()->SetActiveItem(nullptr);
@@ -3425,7 +3436,8 @@ void CMenus::RenderDemoLoading(CUIRect Screen)
 	Box.HSplitTop(20.0f, nullptr, &Box);
 	Box.HSplitTop(24.0f, &Label, &Box);
 	const char *pStage = Client()->LoadingStateDetail() == IClient::ELoadingStateDetail::LOADING_MAP ?
-		Localize("Loading map file from storage") : Localize("Loading demo file from storage");
+				     Localize("Loading map file from storage") :
+				     Localize("Loading demo file from storage");
 	Ui()->DoLabel(&Label, pStage, 20.0f, TEXTALIGN_MC);
 	Box.HSplitBottom(24.0f, nullptr, &Button);
 	Button.VMargin(100.0f, &Button);
@@ -3718,7 +3730,7 @@ void CMenus::PollTestNotice()
 				m_TestNoticeId = Id;
 				m_TestNoticeText = Message;
 				m_TestNoticeUpdate = (*Notice)["kind"].type == json_string &&
-					str_comp(static_cast<const char *>((*Notice)["kind"]), "update") == 0;
+						     str_comp(static_cast<const char *>((*Notice)["kind"]), "update") == 0;
 				m_TestNoticeGameUntil = Now + std::min<int64_t>(Seconds, m_TestNoticeUpdate ? 15 : g_Config.m_ClIslandDuration) * time_freq();
 				m_TestNoticeUntil = Now + Seconds * time_freq();
 				m_TestNoticeStarted = 0;
@@ -3767,7 +3779,7 @@ void CMenus::RenderNoticeIsland(bool Interactive)
 	TransferActive = s_pPackage != nullptr || s_Install.valid();
 #endif
 	const bool OfflineOrMenu = Client()->State() == IClient::STATE_OFFLINE || Client()->State() == IClient::STATE_CONNECTING ||
-		Client()->State() == IClient::STATE_LOADING || (Client()->State() == IClient::STATE_ONLINE && IsActive());
+				   Client()->State() == IClient::STATE_LOADING || (Client()->State() == IClient::STATE_ONLINE && IsActive());
 	if(OfflineOrMenu && g_Config.m_ClStatusIsland)
 	{
 		static std::string s_RequestName;
@@ -3777,8 +3789,8 @@ void CMenus::RenderNoticeIsland(bool Interactive)
 		const auto Now = time_get();
 		const bool Online = Client()->State() == IClient::STATE_ONLINE;
 		const bool UpdateVisible = g_Config.m_ClReivUpdateNotify &&
-			((Online && Now < m_ReivUpdateUntil) || (!Online && TransferActive) ||
-				Now < (Online ? m_TestNoticeGameUntil : m_TestNoticeUntil));
+					   ((Online && Now < m_ReivUpdateUntil) || (!Online && TransferActive) ||
+						   Now < (Online ? m_TestNoticeGameUntil : m_TestNoticeUntil));
 		if(!UpdateVisible && s_Visibility < 0.01f && Now >= s_Expires)
 		{
 			s_RequestName = GameClient()->m_LocalProfile.Sync().TakeFriendRequestNotice();
@@ -3852,7 +3864,8 @@ void CMenus::RenderNoticeIsland(bool Interactive)
 			const bool Transfer = s_pPackage || s_Install.valid();
 			const bool Preview = (Online || !Transfer) && TestVisible;
 			const bool Visible = RealPrompt || (!Online && Transfer) || Preview;
-			const std::string &NoticeId = Preview ? m_TestNoticeId : !Online && Transfer ? s_DownloadBuild : s_Build;
+			const std::string &NoticeId = Preview ? m_TestNoticeId : !Online && Transfer ? s_DownloadBuild :
+												       s_Build;
 			if(m_NoticeIslandVisibility <= 0.0f)
 			{
 				s_DisplayedId = Visible ? NoticeId : std::string{};
@@ -3870,9 +3883,10 @@ void CMenus::RenderNoticeIsland(bool Interactive)
 					s_Busy = !Online && (Transfer || (Preview && PreviewBusy));
 					s_TextNotice = Preview && !m_TestNoticeUpdate;
 					s_HasButton = !Online && !s_Busy && !s_TextNotice;
-					s_Status = s_TextNotice ? m_TestNoticeText :
-						!s_Busy ? Localize(!Online && !Preview && s_Failed ? "Update failed" : "Reiv update available") :
-						!Preview && s_Install.valid() ? Localize("Installing update") : Localize("Downloading update");
+					s_Status = s_TextNotice                  ? m_TestNoticeText :
+						   !s_Busy                       ? Localize(!Online && !Preview && s_Failed ? "Update failed" : "Reiv update available") :
+						   !Preview && s_Install.valid() ? Localize("Installing update") :
+										   Localize("Downloading update");
 				}
 				const bool HasButton = !Online && s_HasButton;
 				const float Entry = m_NoticeIslandVisibility;
@@ -3926,8 +3940,8 @@ void CMenus::RenderNoticeIsland(bool Interactive)
 					}
 					const double Size = s_pPackage ? s_pPackage->Size() : 0.0;
 					const float PreviewProgress = static_cast<float>(Now - m_TestNoticeStarted) / (10 * time_freq());
-					const float TargetProgress = Preview ? PreviewProgress : s_pPackage && !s_pPackage->Done() ?
-						(Size > 0.0 ? static_cast<float>(std::clamp(Bytes / Size, 0.0, 1.0)) : 0.0f) : 1.0f;
+					const float TargetProgress = Preview ? PreviewProgress : s_pPackage && !s_pPackage->Done() ? (Size > 0.0 ? static_cast<float>(std::clamp(Bytes / Size, 0.0, 1.0)) : 0.0f) :
+																     1.0f;
 					s_ProgressAmount = Preview ? TargetProgress : s_Progress.Update(AnimationTime - s_DownloadStarted + 1ns, TargetProgress, 220ms);
 					const int Percent = static_cast<int>(TargetProgress * 100.0f);
 					char aDetails[96];
@@ -4096,7 +4110,7 @@ void CMenus::OnRender()
 
 	if(IsActive())
 	{
-			Ui()->RenderBackButton();
+		Ui()->RenderBackButton();
 		const vec2 Mouse = Ui()->MousePos();
 		const auto Now = time_get();
 		if(Ui()->MouseButtonClicked(0) || Ui()->MouseButtonClicked(1))

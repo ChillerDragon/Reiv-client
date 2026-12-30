@@ -1,6 +1,7 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "ui_layer.h"
+
 #include <base/dbg.h>
 #include <base/log.h>
 #include <base/math.h>
@@ -1782,9 +1783,9 @@ public:
 				}
 
 				const bool Invisible = Character == 0x200b || Character == 0x200c || Character == 0x200d ||
-					Character == 0x200e || Character == 0x200f || Character == 0x2060 || Character == 0xfeff ||
-					(Character >= 0x202a && Character <= 0x202e) || (Character >= 0x2066 && Character <= 0x2069) ||
-					(Character >= 0xfe00 && Character <= 0xfe0f);
+						       Character == 0x200e || Character == 0x200f || Character == 0x2060 || Character == 0xfeff ||
+						       (Character >= 0x202a && Character <= 0x202e) || (Character >= 0x2066 && Character <= 0x2069) ||
+						       (Character >= 0xfe00 && Character <= 0xfe0f);
 				const SGlyph *pGlyph = Invisible ? nullptr : m_pGlyphMap->GetGlyph(Character, ActualSize);
 				if(pGlyph)
 				{

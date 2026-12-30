@@ -1,7 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "ui_scrollregion.h"
-#include <game/client/components/binds.h>
 
 #include "reiv_style.h"
 
@@ -10,6 +9,8 @@
 #include <engine/client.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
+
+#include <game/client/components/binds.h>
 
 CScrollRegion::CScrollRegion()
 {
@@ -256,7 +257,8 @@ void CScrollRegion::DoScrollInput()
 				return Mask == Modifiers;
 			};
 			m_ScrollSpeedMultiplier = Held(g_Config.m_ClReivScroll8Key, g_Config.m_ClReivScroll8Mods) ? 8.0f :
-				Held(g_Config.m_ClReivScroll4Key, g_Config.m_ClReivScroll4Mods) ? 4.0f : 1.0f;
+						  Held(g_Config.m_ClReivScroll4Key, g_Config.m_ClReivScroll4Mods) ? 4.0f :
+														    1.0f;
 		}
 
 		if(m_ScrollDirection != SCROLLRELATIVE_NONE)

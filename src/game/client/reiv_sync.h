@@ -1,19 +1,20 @@
 #ifndef GAME_CLIENT_REIV_SYNC_H
 #define GAME_CLIENT_REIV_SYNC_H
 
-#include <map>
-#include <array>
-#include <future>
-#include <unordered_set>
-#include <unordered_map>
 #include <base/hash.h>
 #include <base/net.h>
+
+#include <array>
 #include <cstdint>
+#include <future>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 class CLocalProfile;
 class IHttp;
@@ -42,7 +43,27 @@ class CReivSync
 		bool m_ExtendedBatch = false;
 		SEvent m_Active;
 	};
-	enum class ERequest { NONE, CHALLENGE, AUTH, DEVICE_AUTH, PROFILE, AWARDS, SYNC, NICKNAME, LOGOUT, SOCIAL, DISCORD_LINK, DISCORD_LOGIN, DISCORD_STATUS, DISCORD_CLAIM_CHALLENGE, DISCORD_CLAIM, STEAM_START, STEAM_FINISH, STEAM_PLAYTIME };
+	enum class ERequest
+	{
+		NONE,
+		CHALLENGE,
+		AUTH,
+		DEVICE_AUTH,
+		PROFILE,
+		AWARDS,
+		SYNC,
+		NICKNAME,
+		LOGOUT,
+		SOCIAL,
+		DISCORD_LINK,
+		DISCORD_LOGIN,
+		DISCORD_STATUS,
+		DISCORD_CLAIM_CHALLENGE,
+		DISCORD_CLAIM,
+		STEAM_START,
+		STEAM_FINISH,
+		STEAM_PLAYTIME
+	};
 	SState m_State;
 	std::vector<SEvent> m_vQueue;
 	std::shared_ptr<IHttpRequest> m_pRequest;
@@ -107,6 +128,7 @@ class CReivSync
 	bool m_GameConnectionLost = false;
 	bool m_PetActive = false;
 	std::vector<std::string> m_vRecentServers;
+
 public:
 	struct SBadgeMetrics
 	{
@@ -149,6 +171,7 @@ public:
 		int m_Body = 0, m_Feet = 0;
 		bool m_Visible = false, m_CustomColors = false;
 	};
+
 private:
 	SPetProfile m_PetProfile, m_FriendPetProfile;
 	int m_PetLevelUpNotice = 0;
@@ -163,13 +186,15 @@ private:
 	std::string m_DirectoryQuery;
 	bool m_DirectoryReady = false, m_DirectoryFailed = false, m_DirectoryMore = false;
 	void TickDirectory(IHttp *pHttp);
-	public:
+
+public:
 	struct SFriendMode
 	{
 		uint64_t m_Kills{}, m_Deaths{}, m_BestStreak{}, m_Multi{}, m_LifeSeconds{}, m_Lives{}, m_Shots{}, m_Hits{}, m_Finishes{};
 		std::array<uint64_t, 7> m_aSpikes{};
 		std::string m_FavoriteServer;
 	};
+
 private:
 	std::string m_FriendStatsId, m_DisplayPublicId;
 	std::array<SFriendMode, 6> m_aFriendModes{};
@@ -200,7 +225,12 @@ private:
 	std::string m_BadgeLayout, m_FriendBadgeLayout, m_FriendLastServer, m_FriendTopServer;
 	int64_t m_FriendMessages = -1, m_FriendStreak = -1, m_FriendBestStreak = -1;
 	SBadgeMetrics m_BadgeMetrics, m_FriendBadgeMetrics;
-	struct SAward { std::string m_Map; int m_Points; std::string m_Date; };
+	struct SAward
+	{
+		std::string m_Map;
+		int m_Points;
+		std::string m_Date;
+	};
 	std::vector<SAward> m_vAwards;
 
 	bool Save();
@@ -244,9 +274,9 @@ public:
 	bool ProviderFlowBusy() const
 	{
 		return m_SteamLoginRequested || m_SteamSocket || m_DiscordAwaiting || m_DiscordLoginRequested ||
-			m_DiscordLinkRequested || m_Request == ERequest::DISCORD_LOGIN || m_Request == ERequest::DISCORD_LINK ||
-			m_Request == ERequest::DISCORD_CLAIM_CHALLENGE || m_Request == ERequest::DISCORD_CLAIM ||
-			m_Request == ERequest::STEAM_START || m_Request == ERequest::STEAM_FINISH;
+		       m_DiscordLinkRequested || m_Request == ERequest::DISCORD_LOGIN || m_Request == ERequest::DISCORD_LINK ||
+		       m_Request == ERequest::DISCORD_CLAIM_CHALLENGE || m_Request == ERequest::DISCORD_CLAIM ||
+		       m_Request == ERequest::STEAM_START || m_Request == ERequest::STEAM_FINISH;
 	}
 	void RequestDiscordLink()
 	{
@@ -311,7 +341,12 @@ public:
 	bool FriendInvitePending(const std::string &Id) const { return m_SocialAction == "invite" && m_SocialTarget == Id; }
 	const auto &OnlineServers() const { return m_vOnlineServers; }
 	std::string TakeFriendRequestNotice();
-	int TakePetLevelUpNotice() { const int Level = m_PetLevelUpNotice; m_PetLevelUpNotice = 0; return Level; }
+	int TakePetLevelUpNotice()
+	{
+		const int Level = m_PetLevelUpNotice;
+		m_PetLevelUpNotice = 0;
+		return Level;
+	}
 	const auto &SocialPlayers() const { return m_vSocialPlayers; }
 	int IncomingFriendRequestCount() const;
 	const auto &RecentServers() const { return m_vRecentServers; }
@@ -327,15 +362,38 @@ public:
 	bool HasImportedMap(const char *pMap) const { return m_ImportedMaps.contains(pMap); }
 	int Points() const { return m_Points; }
 	const auto &Badges(bool Friend = false) const { return Friend ? m_vFriendBadges : m_vBadges; }
-	const std::string &ProfileBio(bool Friend = false) const { return Friend ? m_FriendBio : m_PendingBio ? *m_PendingBio : m_Bio; }
+	const std::string &ProfileBio(bool Friend = false) const { return Friend ? m_FriendBio : m_PendingBio ? *m_PendingBio :
+														m_Bio; }
 	const SPetProfile &PetProfile(bool Friend = false) const { return Friend ? m_FriendPetProfile : m_PetProfile; }
 	bool PetSavePending() const { return m_PendingPetName.has_value(); }
-	void SavePetName(const char *pName) { m_PendingPetName = pName; m_NextSocial = 0; }
-	void SetPetAction(int Action, int Tick) { m_PetAction = Action; m_PetActionTick = Tick; m_NextSocial = 0; }
-	void SetPetFinishTick(int Tick) { m_PetFinishTick = Tick; m_NextSocial = 0; }
-	void SaveProfileBio(const char *pBio) { m_PendingBio = pBio; m_NextSocial = 0; }
-	const std::string &ProfileBadgeLayout(bool Friend) const { return Friend ? m_FriendBadgeLayout : m_PendingBadgeLayout ? *m_PendingBadgeLayout : m_BadgeLayout; }
-	void SaveBadgeLayout(const std::string &Layout) { m_PendingBadgeLayout = Layout; m_NextSocial = 0; }
+	void SavePetName(const char *pName)
+	{
+		m_PendingPetName = pName;
+		m_NextSocial = 0;
+	}
+	void SetPetAction(int Action, int Tick)
+	{
+		m_PetAction = Action;
+		m_PetActionTick = Tick;
+		m_NextSocial = 0;
+	}
+	void SetPetFinishTick(int Tick)
+	{
+		m_PetFinishTick = Tick;
+		m_NextSocial = 0;
+	}
+	void SaveProfileBio(const char *pBio)
+	{
+		m_PendingBio = pBio;
+		m_NextSocial = 0;
+	}
+	const std::string &ProfileBadgeLayout(bool Friend) const { return Friend ? m_FriendBadgeLayout : m_PendingBadgeLayout ? *m_PendingBadgeLayout :
+																m_BadgeLayout; }
+	void SaveBadgeLayout(const std::string &Layout)
+	{
+		m_PendingBadgeLayout = Layout;
+		m_NextSocial = 0;
+	}
 	const std::string &FriendLastServer() const { return m_FriendLastServer; }
 	const std::string &FriendTopServer() const { return m_FriendTopServer; }
 	int64_t FriendMessages() const { return m_FriendMessages; }

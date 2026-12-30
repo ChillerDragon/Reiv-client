@@ -5,15 +5,9 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "hud.h"
 
-#include <game/client/reiv_bay.h>
-#include <game/client/reiv_style.h>
-
-#include <game/client/ui_animation.h>
-#include <game/client/ui_visibility.h>
-
 #include <base/color.h>
-#include <base/io.h>
 #include <base/hash.h>
+#include <base/io.h>
 #include <base/time.h>
 
 #include <engine/console.h>
@@ -23,29 +17,33 @@
 #include <engine/input.h>
 #include <engine/keys.h>
 #include <engine/map.h>
-#include <engine/storage.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
 #include <engine/textrender.h>
 
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
 #include <game/client/animstate.h>
-#include <game/client/components/camera.h>
 #include <game/client/components/binds.h>
-#include <game/client/lineinput.h>
+#include <game/client/components/camera.h>
 #include <game/client/components/controls.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/sounds.h>
 #include <game/client/components/voting.h>
 #include <game/client/gameclient.h>
+#include <game/client/lineinput.h>
 #include <game/client/prediction/entities/character.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
+#include <game/client/ui_animation.h>
+#include <game/client/ui_visibility.h>
 #include <game/layers.h>
 #include <game/localization.h>
 
 #include <cmath>
-#include <cstring>
 #include <cstdio>
+#include <cstring>
 
 CHud::CHud()
 {
@@ -154,7 +152,7 @@ void CHud::OnInit()
 		auto &Dummy = m_aCombatCounters[1].m_Lifetime;
 		unsigned long long aValues[7] = {};
 		if(Size < sizeof(aData) - 1 && std::sscanf(aData, "%llu %llu %llu %llu %llu %llu %llu",
-			   &aValues[0], &aValues[1], &aValues[2], &aValues[3], &aValues[4], &aValues[5], &aValues[6]) >= 6)
+						       &aValues[0], &aValues[1], &aValues[2], &aValues[3], &aValues[4], &aValues[5], &aValues[6]) >= 6)
 		{
 			Main = {aValues[0], aValues[1], aValues[2]};
 			Dummy = {aValues[3], aValues[4], aValues[5]};
@@ -827,13 +825,13 @@ void CHud::RenderStatusIsland()
 			const float SampleFps = m_IslandFpsFrames / m_IslandFpsSample;
 			// Подхватываем новые пики сразу, одиночные просадки отпускаем медленнее.
 			m_IslandFpsTarget = std::max(SampleFps, mix(m_IslandFpsTarget, SampleFps,
-				UiAnimation::Approach(m_IslandFpsSample, 2.0f)));
+									UiAnimation::Approach(m_IslandFpsSample, 2.0f)));
 			m_IslandFpsFrames = 0;
 			m_IslandFpsSample = 0.0f;
 		}
 	}
 	m_IslandFps = m_IslandFps == 0.0f ? m_IslandFpsTarget :
-		mix(m_IslandFps, m_IslandFpsTarget, UiAnimation::Approach(Frame, 2.5f));
+					    mix(m_IslandFps, m_IslandFpsTarget, UiAnimation::Approach(Frame, 2.5f));
 	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
 	{
 		const auto &Player = GameClient()->m_aClients[Id];
@@ -870,7 +868,8 @@ void CHud::RenderStatusIsland()
 		m_IslandHaveScore = true;
 	}
 	const int NoticeDuration = !m_IslandNotices.empty() && m_IslandNotices.front().m_CombatDuration ?
-		m_IslandNotices.front().m_CombatDuration : g_Config.m_ClIslandDuration;
+					   m_IslandNotices.front().m_CombatDuration :
+					   g_Config.m_ClIslandDuration;
 	if(m_IslandNoticeAt && Now - m_IslandNoticeAt >= NoticeDuration * time_freq())
 	{
 		if(!m_IslandNotices.empty())
@@ -1022,7 +1021,8 @@ void CHud::RenderStatusIsland()
 		}
 		pClock = s_aClock;
 	}
-	const float Telemetry = aText[0] ? 0.0f : SpectatorNotice ? m_IslandTab : 1.0f;
+	const float Telemetry = aText[0] ? 0.0f : SpectatorNotice ? m_IslandTab :
+								    1.0f;
 	const bool HasTelemetry = aText[0] || pClock[0] || Idle || aPing[0];
 	static UiAnimation::CFloat s_Yes, s_No, s_Width, s_Height, s_Base, s_Extra;
 	const auto MotionTime = time_get_nanoseconds();
@@ -1101,7 +1101,7 @@ void CHud::RenderStatusIsland()
 		if(!aVote[0])
 			str_copy(aVote, Localize("Vote"));
 		const float VoteWidth = std::min(m_Width - 14.0f, TextRender()->TextWidth(6.5f * IslandScale, aVote) +
-			(g_Config.m_ClIslandVotePercent ? 61.0f : 16.0f) * IslandScale);
+									  (g_Config.m_ClIslandVotePercent ? 61.0f : 16.0f) * IslandScale);
 		Width = mix(Width, std::max(Width, VoteWidth), m_IslandVoteReveal);
 	}
 	if(Lost)
@@ -1115,8 +1115,9 @@ void CHud::RenderStatusIsland()
 	s_FollowWidth = Revealing;
 	m_IslandWidth = s_Width.Update(MotionTime, TargetWidth, UiAnimation::TAB);
 	const bool RecentCheckpoint = Running && m_TimeCpLastReceivedTick > 0 && m_TimeCpLastReceivedTick >= -pInfo->m_WarmupTimer &&
-		Tick - m_TimeCpLastReceivedTick < 4 * Rate;
-	const float Diff = Finished ? m_FinishTimeDiff : RecentCheckpoint ? m_TimeCpDiff : 0.0f;
+				      Tick - m_TimeCpLastReceivedTick < 4 * Rate;
+	const float Diff = Finished ? m_FinishTimeDiff : RecentCheckpoint ? m_TimeCpDiff :
+									    0.0f;
 	if(Diff != 0.0f)
 		m_IslandRaceDiff = Diff;
 	m_IslandSplit = UiAnimation::Visibility(m_IslandSplit, Diff != 0.0f, Frame);
@@ -2604,8 +2605,10 @@ void CHud::RecordCombatEvent(int Connection, int Opponent, int Weapon, bool Kill
 {
 	const int64_t Now = time_get();
 	CRival *pRival = in_range(Opponent, MAX_CLIENTS - 1) && GameClient()->m_aClients[Opponent].m_Active ?
-		&RivalFor(Connection, Opponent) : nullptr;
-	const char *pName = pRival ? GameClient()->ReivDisplayName(Opponent) : Suicide ? Localize("Suicide") : Localize("Map or unknown cause");
+				 &RivalFor(Connection, Opponent) :
+				 nullptr;
+	const char *pName = pRival ? GameClient()->ReivDisplayName(Opponent) : Suicide ? Localize("Suicide") :
+											 Localize("Map or unknown cause");
 	if(Kill)
 	{
 		++m_aLifeStreak[Connection];
@@ -2638,8 +2641,9 @@ void CHud::RecordCombatEvent(int Connection, int Opponent, int Weapon, bool Kill
 		if(!g_Config.m_ClDeathRecap || Connection != g_Config.m_ClDummy)
 			return;
 		const char *apWeapons[] = {Localize("Hammer"), Localize("Gun"), Localize("Shotgun"), Localize("Grenade"), Localize("Laser"), Localize("Ninja")};
-		const char *pCause = Suicide ? Localize("Suicide") :
-			Weapon >= 0 && Weapon < static_cast<int>(std::size(apWeapons)) ? apWeapons[Weapon] : Localize("Map or unknown cause");
+		const char *pCause = Suicide                                                        ? Localize("Suicide") :
+				     Weapon >= 0 && Weapon < static_cast<int>(std::size(apWeapons)) ? apWeapons[Weapon] :
+												      Localize("Map or unknown cause");
 		const char *apSpikes[] = {Localize("Gold spike"), Localize("Green spike"), Localize("Red spike"), Localize("Blue spike"), Localize("Purple spike"), Localize("Spike")};
 		if(Spike >= 0 && Spike < static_cast<int>(std::size(apSpikes)))
 			pCause = apSpikes[Spike];
@@ -2662,7 +2666,6 @@ void CHud::RecordCombatEvent(int Connection, int Opponent, int Weapon, bool Kill
 			Add(" · %d–%d", pRival->m_Kills, pRival->m_Deaths);
 		if(Distance >= 0.0f)
 			Add(" · %.1f %s", Distance, Localize("tiles"));
-
 	}
 	if(pRival)
 	{
@@ -2675,7 +2678,7 @@ void CHud::RecordCombatEvent(int Connection, int Opponent, int Weapon, bool Kill
 bool CHud::DeathRecapActive() const
 {
 	return g_Config.m_ClDeathRecap && m_CombatCard.m_Time && Client()->State() == IClient::STATE_ONLINE &&
-		time_get() - m_CombatCard.m_Time < g_Config.m_ClDeathRecapSeconds * time_freq();
+	       time_get() - m_CombatCard.m_Time < g_Config.m_ClDeathRecapSeconds * time_freq();
 }
 
 void CHud::DrawCombatCard(const CUIRect &Bounds)
@@ -2757,14 +2760,15 @@ void CHud::RenderCombatCounters()
 	uint64_t Kills = 0, Deaths = 0;
 	for(const auto &Counter : m_aCombatCounters)
 	{
-		const auto &Counts = Mode == 1 ? Counter.m_Map : Mode == 2 ? Counter.m_Session : Counter.m_Lifetime;
+		const auto &Counts = Mode == 1 ? Counter.m_Map : Mode == 2 ? Counter.m_Session :
+									     Counter.m_Lifetime;
 		Kills += Counts.m_Kills;
 		Deaths += Counts.m_Deaths + (g_Config.m_ClCombatCounterSuicides ? Counts.m_Suicides : 0);
 	}
 	if(g_Config.m_ClReivMenus)
 	{
 		const bool Dummy = Client()->DummyConnected() && g_Config.m_ClShowhudDummyActions &&
-			!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER);
+				   !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER);
 		char aKills[32], aDeaths[32];
 		str_format(aKills, sizeof(aKills), "%" PRIu64, Kills);
 		str_format(aDeaths, sizeof(aDeaths), "%" PRIu64, Deaths);

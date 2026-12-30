@@ -16,7 +16,6 @@
 #include <engine/textrender.h>
 
 #include <game/client/component.h>
-#include <game/client/ui_animation.h>
 #include <game/client/components/community_icons.h>
 #include <game/client/components/mapimages.h>
 #include <game/client/components/menus_ingame_touch_controls.h>
@@ -25,14 +24,15 @@
 #include <game/client/components/skins7.h>
 #include <game/client/lineinput.h>
 #include <game/client/ui.h>
+#include <game/client/ui_animation.h>
 #include <game/voting.h>
 
 #include <chrono>
 #include <memory>
-#include <string>
 #include <optional>
-#include <utility>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 class CMenus : public CComponent
@@ -77,7 +77,16 @@ class CMenus : public CComponent
 	};
 	enum class EMessengerRequest
 	{
-		LIST, HISTORY, SEND, RECEIPT, TYPING, REACTION, PRIVACY, BLOCK, EDIT, DELETE_MSG
+		LIST,
+		HISTORY,
+		SEND,
+		RECEIPT,
+		TYPING,
+		REACTION,
+		PRIVACY,
+		BLOCK,
+		EDIT,
+		DELETE_MSG
 	};
 	std::shared_ptr<IHttpRequest> m_pMessengerRead, m_pMessengerWrite, m_pMessengerDelivery;
 	std::shared_ptr<IHttpRequest> m_pMessengerTranslation;
@@ -596,7 +605,13 @@ protected:
 #if defined(CONF_VIDEORECORDER)
 	void PopupConfirmDemoReplaceVideo();
 #endif
-	enum class ELoginProvider { STEAM, DISCORD, TELEGRAM, GUEST };
+	enum class ELoginProvider
+	{
+		STEAM,
+		DISCORD,
+		TELEGRAM,
+		GUEST
+	};
 	bool DoReivProviderButton(CButtonContainer &Id, const CUIRect &Rect, ELoginProvider Provider, const char *pLabel, bool Interactive = true, bool Linked = false);
 	bool DoReivGameButton(CButtonContainer &Id, const CUIRect &Rect, const char *pText, const char *pIcon, bool Active = false, bool Primary = false, bool Danger = false);
 	void RenderMenubar(CUIRect Box, IClient::EClientState ClientState);

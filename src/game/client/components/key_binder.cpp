@@ -3,9 +3,9 @@
 #include "key_binder.h"
 
 #include <base/color.h>
-#include <engine/shared/config.h>
 
 #include <engine/font_icons.h>
+#include <engine/shared/config.h>
 
 #include <game/client/components/binds.h>
 #include <game/client/gameclient.h>

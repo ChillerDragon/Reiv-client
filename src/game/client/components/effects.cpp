@@ -10,8 +10,6 @@
 #include <engine/demo.h>
 #include <engine/shared/config.h>
 #include <engine/storage.h>
-#include <game/collision.h>
-#include <limits>
 
 #include <generated/client_data.h>
 
@@ -21,6 +19,9 @@
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
 #include <game/client/reiv_style.h>
+#include <game/collision.h>
+
+#include <limits>
 
 CEffects::CEffects()
 {
@@ -263,13 +264,13 @@ void CEffects::ReivBurst(vec2 Pos, float Alpha, int Count, float Speed, float Sp
 
 namespace
 {
-ColorRGBA EffectGradient(float T)
-{
-	const ColorRGBA A = T < 0.5f ? ColorRGBA(0.68f, 0.27f, 1.0f) : ColorRGBA(0.14f, 0.61f, 1.0f);
-	const ColorRGBA B = T < 0.5f ? ColorRGBA(0.14f, 0.61f, 1.0f) : ColorRGBA(0.05f, 1.0f, 0.84f);
-	const float Blend = T < 0.5f ? 2.0f * T : 2.0f * T - 1.0f;
-	return ColorRGBA(mix(A.r, B.r, Blend), mix(A.g, B.g, Blend), mix(A.b, B.b, Blend));
-}
+	ColorRGBA EffectGradient(float T)
+	{
+		const ColorRGBA A = T < 0.5f ? ColorRGBA(0.68f, 0.27f, 1.0f) : ColorRGBA(0.14f, 0.61f, 1.0f);
+		const ColorRGBA B = T < 0.5f ? ColorRGBA(0.14f, 0.61f, 1.0f) : ColorRGBA(0.05f, 1.0f, 0.84f);
+		const float Blend = T < 0.5f ? 2.0f * T : 2.0f * T - 1.0f;
+		return ColorRGBA(mix(A.r, B.r, Blend), mix(A.g, B.g, Blend), mix(A.b, B.b, Blend));
+	}
 }
 
 void CEffects::RenderJumpRings()
@@ -777,7 +778,7 @@ void CEffects::RenderWeather(bool Foreground)
 					{
 						Particle.m_Position = Before;
 						if(Particle.m_Velocity.y > 0.0f && Collision()->CheckPoint(Before + vec2(0, 3)))
-							{
+						{
 							Particle.m_Surface = GroundKey(Before + vec2(0, 8));
 							Particle.m_GroundTime = 0.0f;
 							Particle.m_Life = std::numeric_limits<float>::infinity();
@@ -794,7 +795,7 @@ void CEffects::RenderWeather(bool Foreground)
 				}
 				Particle.m_Age += Step;
 				if(Particle.m_GroundTime >= 0.0f)
-					{
+				{
 					auto &Pile = PileFor(Particle.m_Surface);
 					++Pile.m_Count;
 					Pile.m_Elapsed = std::max(Pile.m_Elapsed, Particle.m_GroundTime);
@@ -802,7 +803,7 @@ void CEffects::RenderWeather(bool Foreground)
 			}
 			std::erase_if(m_vWeatherGround, [&](const auto &Particle) {
 				return Particle.m_Age >= Particle.m_Life ||
-					(Particle.m_GroundTime >= 0.0f && PileFor(Particle.m_Surface).m_Elapsed >= GroundLifetime);
+				       (Particle.m_GroundTime >= 0.0f && PileFor(Particle.m_Surface).m_Elapsed >= GroundLifetime);
 			});
 			for(auto &Settled : m_vWeatherGround)
 				if(Settled.m_GroundTime >= 0.0f)
@@ -830,10 +831,11 @@ void CEffects::RenderWeather(bool Foreground)
 					Particle.m_Reacts = random_float() < 0.33f;
 					Particle.m_BirthFade = Initial ? 0.0f : random_float(0.32f, 0.95f);
 					Particle.m_Foreground = Rain && random_float() < 0.32f;
-					Particle.m_Velocity = vec2(random_float(-24.0f, 24.0f) + (Style == 3 || Style == 6 ? 110.0f : Style == 7 ? -145.0f : 0.0f),
+					Particle.m_Velocity = vec2(random_float(-24.0f, 24.0f) + (Style == 3 || Style == 6 ? 110.0f : Style == 7 ? -145.0f :
+																		   0.0f),
 						aFall[Style] * random_float(0.62f, 1.30f));
 					Particle.m_Size = Rain ? (Particle.m_Foreground ? random_float(23.0f, 43.0f) : random_float(8.0f, 21.0f)) :
-						random_float(7.0f, 21.0f);
+								 random_float(7.0f, 21.0f);
 					Particle.m_Angle = random_float(2.0f * pi);
 					Particle.m_Spin = random_float(-2.2f, 2.2f);
 					Particle.m_Life = random_float(3.0f, 12.0f);
@@ -850,7 +852,7 @@ void CEffects::RenderWeather(bool Foreground)
 				CollideTee(Particle, Next);
 				vec2 Before;
 				const bool CrossesCell = static_cast<int>(std::floor(Particle.m_Position.x / 32.0f)) != static_cast<int>(std::floor(Next.x / 32.0f)) ||
-					static_cast<int>(std::floor(Particle.m_Position.y / 32.0f)) != static_cast<int>(std::floor(Next.y / 32.0f));
+							 static_cast<int>(std::floor(Particle.m_Position.y / 32.0f)) != static_cast<int>(std::floor(Next.y / 32.0f));
 				if(!Rain && (CrossesCell || Collision()->CheckPoint(Next)) &&
 					Collision()->IntersectLine(Particle.m_Position, Next, nullptr, &Before))
 				{
@@ -926,31 +928,31 @@ void CEffects::RenderWeather(bool Foreground)
 	if(ShaderWeather)
 		ReivStyle::SetParticleMaterial(Graphics(), Style);
 	const auto DrawParticles = [&](const auto &vParticles) {
-	for(const auto &Particle : vParticles)
-	{
-		if(Particle.m_Foreground != Foreground || Particle.m_Age >= Particle.m_Life)
-			continue;
-		const float Sway = Rain ? 0.0f : 20.0f * std::sin(Particle.m_Age * 2.0f + Particle.m_Angle);
-		const vec2 Ahead = Particle.m_Position + (Particle.m_Velocity + vec2(Wind + Sway, 0)) * ((Particle.m_Ballistic ? 1.0f : Speed) * m_WeatherAccumulator);
-		vec2 DrawPosition = Particle.m_GroundTime >= 0.0f || (!Rain && Collision()->CheckPoint(Ahead)) ? Particle.m_Position : Ahead;
-		if(Particle.m_GroundTime >= 0.0f && Particle.m_LandingOffset > 0.0f)
-			DrawPosition.y += Particle.m_LandingOffset * (1.0f - std::clamp(Particle.m_LandingAge / 0.15f, 0.0f, 1.0f));
-		// The back layer remains occluded by solid gameplay tiles even when the map draws their art in the background pass.
-		if(!Screen.Inside(DrawPosition) || (Rain && !Foreground && Collision()->CheckPoint(DrawPosition)))
-			continue;
-		const float GroundFadeDuration = std::min(GroundLifetime, 0.33f);
-		const float PileFade = std::clamp((GroundLifetime - Particle.m_GroundTime) / std::max(0.0001f, GroundFadeDuration), 0.0f, 1.0f);
-		const float LandingBlend = std::clamp(Particle.m_LandingAge / 0.15f, 0.0f, 1.0f);
-		const float GroundFade = Particle.m_GroundTime < 0.0f ? 1.0f : mix(1.0f, PileFade, LandingBlend);
-		const float BirthFade = Particle.m_Age / std::max(0.03f, Particle.m_BirthFade);
-		const float Fade = std::min({1.0f, BirthFade, (Particle.m_Life - Particle.m_Age) * 4.0f, GroundFade});
-		const float Size = Particle.m_Size;
-		const float Angle = Rain ? -std::atan2(Wind + Particle.m_Velocity.x, Particle.m_Velocity.y) : Particle.m_Angle;
-		Graphics()->QuadsSetRotation(Angle);
-		Graphics()->SetColor(aColors[Style].WithAlpha(Opacity * Fade));
-		IGraphics::CQuadItem Quad(DrawPosition.x, DrawPosition.y, Size, Size);
-		Graphics()->QuadsDraw(&Quad, 1);
-	}
+		for(const auto &Particle : vParticles)
+		{
+			if(Particle.m_Foreground != Foreground || Particle.m_Age >= Particle.m_Life)
+				continue;
+			const float Sway = Rain ? 0.0f : 20.0f * std::sin(Particle.m_Age * 2.0f + Particle.m_Angle);
+			const vec2 Ahead = Particle.m_Position + (Particle.m_Velocity + vec2(Wind + Sway, 0)) * ((Particle.m_Ballistic ? 1.0f : Speed) * m_WeatherAccumulator);
+			vec2 DrawPosition = Particle.m_GroundTime >= 0.0f || (!Rain && Collision()->CheckPoint(Ahead)) ? Particle.m_Position : Ahead;
+			if(Particle.m_GroundTime >= 0.0f && Particle.m_LandingOffset > 0.0f)
+				DrawPosition.y += Particle.m_LandingOffset * (1.0f - std::clamp(Particle.m_LandingAge / 0.15f, 0.0f, 1.0f));
+			// The back layer remains occluded by solid gameplay tiles even when the map draws their art in the background pass.
+			if(!Screen.Inside(DrawPosition) || (Rain && !Foreground && Collision()->CheckPoint(DrawPosition)))
+				continue;
+			const float GroundFadeDuration = std::min(GroundLifetime, 0.33f);
+			const float PileFade = std::clamp((GroundLifetime - Particle.m_GroundTime) / std::max(0.0001f, GroundFadeDuration), 0.0f, 1.0f);
+			const float LandingBlend = std::clamp(Particle.m_LandingAge / 0.15f, 0.0f, 1.0f);
+			const float GroundFade = Particle.m_GroundTime < 0.0f ? 1.0f : mix(1.0f, PileFade, LandingBlend);
+			const float BirthFade = Particle.m_Age / std::max(0.03f, Particle.m_BirthFade);
+			const float Fade = std::min({1.0f, BirthFade, (Particle.m_Life - Particle.m_Age) * 4.0f, GroundFade});
+			const float Size = Particle.m_Size;
+			const float Angle = Rain ? -std::atan2(Wind + Particle.m_Velocity.x, Particle.m_Velocity.y) : Particle.m_Angle;
+			Graphics()->QuadsSetRotation(Angle);
+			Graphics()->SetColor(aColors[Style].WithAlpha(Opacity * Fade));
+			IGraphics::CQuadItem Quad(DrawPosition.x, DrawPosition.y, Size, Size);
+			Graphics()->QuadsDraw(&Quad, 1);
+		}
 	};
 	DrawParticles(m_vWeather);
 	if(!Foreground)

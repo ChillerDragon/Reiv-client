@@ -59,8 +59,8 @@
 #include "components/multiview.h"
 #include "components/nameplates.h"
 #include "components/particles.h"
-#include "components/players.h"
 #include "components/pet.h"
+#include "components/players.h"
 #include "components/race_demo.h"
 #include "components/scoreboard.h"
 #include "components/skins.h"
@@ -665,7 +665,12 @@ public:
 	// hooks
 	void OnConnected() override;
 	void OnRender() override;
-	struct SQuickMessage { char *m_pText; unsigned *m_pColor; int *m_pIcon; };
+	struct SQuickMessage
+	{
+		char *m_pText;
+		unsigned *m_pColor;
+		int *m_pIcon;
+	};
 	static int &QuickMessageCount();
 	static int &QuickMessageTeam();
 	static SQuickMessage QuickMessage(int Sector);
@@ -1046,7 +1051,13 @@ private:
 	void OnInput(const IInput::CEvent &Event);
 	int64_t m_LastPetActivity = 0;
 	int m_QuickWheelKey = 0;
-	enum class EQuickWheel { MESSAGES, PET, WEAPON, BINDS };
+	enum class EQuickWheel
+	{
+		MESSAGES,
+		PET,
+		WEAPON,
+		BINDS
+	};
 	EQuickWheel m_QuickWheelType = EQuickWheel::MESSAGES;
 	int m_WeaponWheelConnection = -1;
 	int m_ActiveBindWheel = 0;

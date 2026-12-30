@@ -356,8 +356,9 @@ void CItems::RenderLaser(vec2 From, vec2 Pos, ColorRGBA OuterColor, ColorRGBA In
 	if(WeaponBeam || Type == LASERTYPE_DRAGGER)
 	{
 		const bool Shotgun = Type == LASERTYPE_SHOTGUN;
-		ColorRGBA Color = Shotgun ? ColorRGBA(118.0f / 255.0f, 69.0f / 255.0f, 0.0f) :
-			Type == LASERTYPE_DRAGGER ? ColorRGBA(0.76f, 0.54f, 0.34f) : ColorRGBA(1.0f / 255.0f, 115.0f / 255.0f, 1.0f);
+		ColorRGBA Color = Shotgun                   ? ColorRGBA(118.0f / 255.0f, 69.0f / 255.0f, 0.0f) :
+				  Type == LASERTYPE_DRAGGER ? ColorRGBA(0.76f, 0.54f, 0.34f) :
+							      ColorRGBA(1.0f / 255.0f, 115.0f / 255.0f, 1.0f);
 		float Alpha = 1.0f;
 		if(WeaponBeam)
 		{
@@ -397,7 +398,7 @@ void CItems::RenderLaser(vec2 From, vec2 Pos, ColorRGBA OuterColor, ColorRGBA In
 		}
 		const vec2 Impact = Pos;
 		const bool PulseBeam = Type == LASERTYPE_RIFLE && g_Config.m_ClReivLaserPulse &&
-			(Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK);
+				       (Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK);
 		if(PulseBeam)
 		{
 			const float PulseLength = Len * (g_Config.m_ClReivLaserPulseLength / 100.0f);
@@ -479,7 +480,6 @@ void CItems::RenderLaser(vec2 From, vec2 Pos, ColorRGBA OuterColor, ColorRGBA In
 					From - Out + ExtraOutlineFrom, From + Out + ExtraOutlineFrom,
 					Pos - Out - ExtraOutlinePos, Pos + Out - ExtraOutlinePos);
 				Graphics()->QuadsDrawFreeform(&Freeform, 1);
-
 			}
 
 			Graphics()->QuadsEnd();

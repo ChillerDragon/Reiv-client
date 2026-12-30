@@ -2750,11 +2750,11 @@ void CClient::PumpNetwork()
 
 		const int64_t ConnectNow = time_get();
 		const bool TransportStalled = State() == IClient::STATE_CONNECTING &&
-			m_aNetClient[CONN_MAIN].State() == NETSTATE_CONNECTING && ConnectNow - StateStartTime() > 8 * time_freq();
+					      m_aNetClient[CONN_MAIN].State() == NETSTATE_CONNECTING && ConnectNow - StateStartTime() > 8 * time_freq();
 		const bool LoadingStalled = State() == IClient::STATE_LOADING &&
-			m_aNetClient[CONN_MAIN].State() == NETSTATE_ONLINE &&
-			!m_pMapdownloadTask && !m_MapdownloadFileTemp && m_LoadingNetworkProgressAt > 0 &&
-			ConnectNow - m_LoadingNetworkProgressAt > 4 * time_freq();
+					    m_aNetClient[CONN_MAIN].State() == NETSTATE_ONLINE &&
+					    !m_pMapdownloadTask && !m_MapdownloadFileTemp && m_LoadingNetworkProgressAt > 0 &&
+					    ConnectNow - m_LoadingNetworkProgressAt > 4 * time_freq();
 		if((TransportStalled || LoadingStalled) && !m_ConnectRetryUsed)
 		{
 			char aAddress[sizeof(m_aConnectAddressStr)];
@@ -5307,8 +5307,8 @@ int main(int argc, const char **argv)
 	pStorage->GetBinaryPathAbsolute(CONFIG_RECOVERY_FILE, aRecovery, sizeof(aRecovery));
 	time_t RecoveryTime = 0, SavedTime = 0;
 	const bool UseRecovery = aRecovery[0] && !fs_is_relative_path(aRecovery) &&
-		pStorage->RetrieveTimes(aRecovery, IStorage::TYPE_ABSOLUTE, nullptr, &RecoveryTime) &&
-		(!pStorage->RetrieveTimes(CONFIG_FILE, IStorage::TYPE_SAVE, nullptr, &SavedTime) || RecoveryTime >= SavedTime);
+				 pStorage->RetrieveTimes(aRecovery, IStorage::TYPE_ABSOLUTE, nullptr, &RecoveryTime) &&
+				 (!pStorage->RetrieveTimes(CONFIG_FILE, IStorage::TYPE_SAVE, nullptr, &SavedTime) || RecoveryTime >= SavedTime);
 	if(UseRecovery || pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_ALL))
 	{
 		pConsole->SetUnknownCommandCallback(SaveUnknownCommandCallback, pClient);

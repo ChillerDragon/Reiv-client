@@ -1,4 +1,5 @@
 #include "reiv_island_transition.h"
+
 #include <engine/font_icons.h>
 
 // Настройки Reiv, профиль игрока, список друзей и просмотр чужих профилей.
@@ -15,27 +16,27 @@
 
 #include <engine/external/json-parser/json.h>
 #include <engine/friends.h>
-#include <engine/http.h>
 #include <engine/graphics.h>
+#include <engine/http.h>
 #include <engine/input.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
 #include <engine/storage.h>
 
 #include <game/client/animstate.h>
-#include <game/client/components/skins.h>
 #include <game/client/components/binds.h>
 #include <game/client/components/key_binder.h>
 #include <game/client/components/menu_background.h>
+#include <game/client/components/skins.h>
 #include <game/client/gameclient.h>
 #include <game/client/reiv_bay.h>
 #include <game/client/reiv_style.h>
 #include <game/client/reiv_war.h>
 #include <game/client/ui.h>
 #include <game/client/ui_animation.h>
-#include <game/client/ui_visibility.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_scrollregion.h>
+#include <game/client/ui_visibility.h>
 #include <game/localization.h>
 
 #include <algorithm>
@@ -146,7 +147,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 				g_Config.m_UiSettingsPage = s_aLastPage[Index];
 		}
 		else if(DoButton_Menu(&s_aGroups[Index], Index ? "Reiv" : "DDNet", Selected, &aGroups[Index], BUTTONFLAG_LEFT, nullptr,
-			IGraphics::CORNER_ALL, 6.0f, 0.22f, ReivStyle::SURFACE.WithAlpha(0.5f)))
+				IGraphics::CORNER_ALL, 6.0f, 0.22f, ReivStyle::SURFACE.WithAlpha(0.5f)))
 			g_Config.m_UiSettingsPage = s_aLastPage[Index];
 	}
 	TabBar.HSplitTop(6.0f, nullptr, &TabBar);
@@ -237,8 +238,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 		char aToken[96];
 		for(const char *pRest = pQuery; (pRest = str_next_token(pRest, " \t", aToken, sizeof(aToken))) != nullptr;)
 			vTokens.emplace_back(aToken);
-		const auto MatchEntry = [&](const SSearchEntry &Entry)
-		{
+		const auto MatchEntry = [&](const SSearchEntry &Entry) {
 			const char *pLabel = Localize(Entry.m_pLabel);
 			const bool Matches = std::all_of(vTokens.begin(), vTokens.end(), [&](const auto &Token) {
 				if(str_utf8_find_nocase(pLabel, Token.c_str()) || str_utf8_find_nocase(Entry.m_pLabel, Token.c_str()) ||
@@ -246,7 +246,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 					return true;
 				return std::any_of(std::begin(aAliases), std::end(aAliases), [&](const auto &Alias) {
 					return str_utf8_comp_nocase(Token.c_str(), Alias[0]) == 0 &&
-						(str_utf8_find_nocase(Entry.m_pLabel, Alias[1]) || str_utf8_find_nocase(Entry.m_pKeywords, Alias[1]));
+					       (str_utf8_find_nocase(Entry.m_pLabel, Alias[1]) || str_utf8_find_nocase(Entry.m_pKeywords, Alias[1]));
 				});
 			});
 			if(Matches)
@@ -571,7 +571,7 @@ void CMenus::RenderWarSettings(CUIRect View)
 		Label(Row, Localize("Groups"), 13.0f);
 		Groups.HSplitTop(Bay ? 36.0f : 23.0f, &Row, &Groups);
 		if(GroupRow(Row, &s_All, Localize("All entries"), vWarEntries.size(), s_FilterGroup.empty(), ReivStyle::VIOLET))
-			{
+		{
 			s_FilterGroup.clear();
 			s_WarTab = 0;
 		}
@@ -663,7 +663,7 @@ void CMenus::RenderWarSettings(CUIRect View)
 			const auto &Left = vWarEntries[A];
 			const auto &Right = vWarEntries[B];
 			return str_comp_nocase((Left.m_Name.empty() ? Left.m_Clan : Left.m_Name).c_str(),
-				(Right.m_Name.empty() ? Right.m_Clan : Right.m_Name).c_str()) < 0;
+				       (Right.m_Name.empty() ? Right.m_Clan : Right.m_Name).c_str()) < 0;
 		});
 		if(Bay && vVisible.empty())
 		{
@@ -963,7 +963,8 @@ CUi::EPopupMenuFunctionResult CMenus::PopupPetSkinPicker(void *pContext, CUIRect
 		Entry.RequestLoad();
 		const auto *pContainer = Entry.SkinContainer();
 		const auto *pSkin = pContainer->State() == CSkins::CSkinContainer::EState::LOADED ?
-			pContainer->Skin().get() : pMenus->GameClient()->m_Skins.Find("default");
+					    pContainer->Skin().get() :
+					    pMenus->GameClient()->m_Skins.Find("default");
 		const bool Hovered = pMenus->Ui()->MouseInside(&Item.m_Rect);
 		ReivStyle::DrawProfileButton(Item.m_Rect, Selected, Hovered, 5.0f, 0.72f);
 		CTeeRenderInfo Tee;
@@ -1179,8 +1180,9 @@ void CMenus::RenderPetSettings(CUIRect View)
 	const vec2 PetOffset = CPet::Offset(Ratio, 1.0f);
 	const float Ground = PreviewCanvas.y + PreviewCanvas.h * 0.72f;
 	const float WorldScale = g_Config.m_ClReivPetShow ?
-		std::min({Side / 240.0f, Side * 0.45f / (PetOffset.x + 32.0f * Ratio),
-			Side * 0.64f / (-PetOffset.y + 32.0f * Ratio + 3.0f)}) : Side / 240.0f;
+					 std::min({Side / 240.0f, Side * 0.45f / (PetOffset.x + 32.0f * Ratio),
+						 Side * 0.64f / (-PetOffset.y + 32.0f * Ratio + 3.0f)}) :
+					 Side / 240.0f;
 	static const auto s_MapPreview = Graphics()->LoadTexture("menuimages/tutorial-profile.png", IStorage::TYPE_ALL);
 	Ui()->ClipEnable(&PreviewCanvas);
 	if(s_MapPreview.IsValid())
@@ -1341,9 +1343,10 @@ void CMenus::RenderIslandSettings(CUIRect View)
 	const float Top = Row.y + 6.0f + g_Config.m_ClIslandTopOffset * 0.82f;
 	const CUIRect Preview{Row.Center().x - (Width + TimerExtension) * 0.5f, Top, Width, Height};
 	const bool Colored = !Idle || Vote;
-	const ColorRGBA Base = apColors[s_Sample] ? ReivStyle::IslandColor(*apColors[s_Sample], aDefaults[s_Sample], aFallbacks[s_Sample]) :
-		Vote ? ReivStyle::IslandColor(g_Config.m_ClIslandVoteColor, DefaultConfig::ClIslandVoteColor, ReivStyle::ISLAND_VOTE_COLOR) :
-			s_Sample == 6 || s_Sample == 7 ? ReivStyle::BLUE : aFallbacks[s_Sample];
+	const ColorRGBA Base = apColors[s_Sample]             ? ReivStyle::IslandColor(*apColors[s_Sample], aDefaults[s_Sample], aFallbacks[s_Sample]) :
+			       Vote                           ? ReivStyle::IslandColor(g_Config.m_ClIslandVoteColor, DefaultConfig::ClIslandVoteColor, ReivStyle::ISLAND_VOTE_COLOR) :
+			       s_Sample == 6 || s_Sample == 7 ? ReivStyle::BLUE :
+								aFallbacks[s_Sample];
 	static ColorRGBA s_Start = ReivStyle::VIOLET, s_Middle = ReivStyle::BLUE, s_End = ReivStyle::MINT;
 	s_Start = ReivStyle::MixColor(s_Start, Base, Blend);
 	s_Middle = ReivStyle::MixColor(s_Middle, Colored ? ColorRGBA(Base.r * 0.32f, Base.g * 0.32f, Base.b * 0.32f) : ReivStyle::BLUE, Blend);
@@ -1552,9 +1555,9 @@ void CMenus::RenderQuickMessageSettings(CUIRect View)
 		*Settings.m_pMods = Result.m_Bind == EMPTY_BIND_SLOT ? 0 : Result.m_Bind.m_ModifierMask;
 	}
 	bool Conflict = *Settings.m_pKey > 0 &&
-		((*Settings.m_pKey == g_Config.m_ClReivQuickKey && *Settings.m_pMods == g_Config.m_ClReivQuickMods) ||
-			(*Settings.m_pKey == g_Config.m_ClReivPetWheelKey && *Settings.m_pMods == g_Config.m_ClReivPetWheelMods) ||
-			(*Settings.m_pKey == g_Config.m_ClWeaponWheelKey && *Settings.m_pMods == g_Config.m_ClWeaponWheelMods));
+			((*Settings.m_pKey == g_Config.m_ClReivQuickKey && *Settings.m_pMods == g_Config.m_ClReivQuickMods) ||
+				(*Settings.m_pKey == g_Config.m_ClReivPetWheelKey && *Settings.m_pMods == g_Config.m_ClReivPetWheelMods) ||
+				(*Settings.m_pKey == g_Config.m_ClWeaponWheelKey && *Settings.m_pMods == g_Config.m_ClWeaponWheelMods));
 	for(int Wheel = 0; Wheel < CGameClient::NUM_BIND_WHEELS; ++Wheel)
 	{
 		const auto Other = CGameClient::BindWheelSettings(Wheel);
@@ -1565,7 +1568,7 @@ void CMenus::RenderQuickMessageSettings(CUIRect View)
 	const int BindMods = *Settings.m_pMods;
 	const auto &Binds = GameClient()->m_Binds;
 	const bool HasBind = BindKey >= KEY_FIRST && BindKey < KEY_LAST &&
-		(Binds.Get(BindKey, BindMods)[0] || Binds.Get(BindKey, KeyModifier::NONE)[0]);
+			     (Binds.Get(BindKey, BindMods)[0] || Binds.Get(BindKey, KeyModifier::NONE)[0]);
 	if(Conflict || HasBind)
 	{
 		View.HSplitTop(18.0f, &Row, &View);
@@ -2129,7 +2132,9 @@ void CMenus::RenderReivSettings(CUIRect View)
 			const char *apTrailsStyle[] = {Localize("Neon"), Localize("Smoke"), Localize("Stars"), Localize("Pixel")};
 			static constexpr int aStyleIds[] = {0, 1, 3, 4};
 			const int SavedStyle = g_Config.m_ClReivTrailsStyle;
-			int TrailStyle = SavedStyle == 3 ? 2 : SavedStyle == 4 ? 3 : SavedStyle == 1 ? 1 : 0;
+			int TrailStyle = SavedStyle == 3 ? 2 : SavedStyle == 4 ? 3 :
+						       SavedStyle == 1         ? 1 :
+										 0;
 			Cycle(Right, s_TrailsStyle, TrailStyle, Localize("Trail style"), apTrailsStyle, std::size(apTrailsStyle));
 			g_Config.m_ClReivTrailsStyle = aStyleIds[TrailStyle];
 			Slider(Right, g_Config.m_ClReivTrailsLength, Localize("Trail length"), 3, 192);
@@ -2293,7 +2298,6 @@ void CMenus::RenderReivSettings(CUIRect View)
 		Next(Left, Row, 24.0f);
 		Ui()->DoEditBox(&s_WeaponOrderInput, &Row, 12.0f);
 
-
 		static CButtonContainer s_Reset, s_Freeze;
 		const char *apReset[] = {Localize("Off"), Localize("Double press"), Localize("Hold 2 seconds")};
 		const char *apFreeze[] = {Localize("Off"), Localize("Frozen"), Localize("Inside freeze tiles")};
@@ -2346,7 +2350,7 @@ void CMenus::RenderReivSettings(CUIRect View)
 							continue;
 						Next(Left, Row, 21.0f);
 						if(s_ScrollRegion.AddRect(Row) && DoButton_CheckBox(&s_aFriendButtons[Index], pFriend->m_aName,
-							   GameClient()->m_Voting.IsAutoVoteFriendSelected(pFriend->m_NameHash, pFriend->m_ClanHash), &Row))
+											  GameClient()->m_Voting.IsAutoVoteFriendSelected(pFriend->m_NameHash, pFriend->m_ClanHash), &Row))
 							GameClient()->m_Voting.ToggleAutoVoteFriend(pFriend->m_NameHash, pFriend->m_ClanHash);
 					}
 				}
@@ -2565,7 +2569,7 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 	const bool FriendStatsReady = pFriend && !DDStatsOnly && Sync.HaveFriendStats(pFriend->m_Id.c_str());
 	const auto FinishedReiv = [&](const auto &Map) {
 		return pFriend ? FriendStatsReady && Sync.FriendFinished(Map.m_Name.Name()) :
-			GameClient()->m_LocalProfile.HasCreditedMap(Map.m_Hash) || Sync.HasImportedMap(Map.m_Name.Name());
+				 GameClient()->m_LocalProfile.HasCreditedMap(Map.m_Hash) || Sync.HasImportedMap(Map.m_Name.Name());
 	};
 
 	const char *pId = GameClient()->m_LocalProfile.Id();
@@ -2764,7 +2768,8 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 	Identity.Margin(10.0f, &Identity);
 	Preview = Identity;
 	const char *pName = DDStatsOnly ? PendingFriend.m_Name.c_str() :
-		pFriend ? Sync.FriendDisplayName(pFriend->m_Id.c_str(), pFriend->m_Name.c_str()) : Client()->PlayerName();
+			    pFriend     ? Sync.FriendDisplayName(pFriend->m_Id.c_str(), pFriend->m_Name.c_str()) :
+					  Client()->PlayerName();
 	CTeeRenderInfo Tee;
 	Tee.Apply(GameClient()->m_Skins.Find(pFriend ? (pFriend->m_Skin.empty() ? "default" : pFriend->m_Skin.c_str()) : g_Config.m_ClPlayerSkin));
 	if(pFriend)
@@ -2862,7 +2867,8 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 	static const std::vector<std::string> s_vNoBadges;
 	const auto &Roles = (!pFriend || FriendStatsReady) ? Sync.Badges(pFriend != nullptr) : s_vNoBadges;
 	const int64_t BadgeCreated = HasBadgeMetrics && BadgeMetrics.m_Created > 0 ? BadgeMetrics.m_Created :
-		pFriend ? pFriend->m_Created : Profile.CreatedAt();
+				     pFriend                                       ? pFriend->m_Created :
+										     Profile.CreatedAt();
 	struct SDisplayedBadge
 	{
 		std::string m_Path;
@@ -2886,9 +2892,10 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 				continue;
 			if(Role == "founder" || Role == "developer" || Role == "moderator")
 				vBadges.push_back({"client-badges/reiv-" + Role + ".png",
-					Role == "founder" ? Localize("Founder · Awarded to the founder of Reiv") :
+					Role == "founder"   ? Localize("Founder · Awarded to the founder of Reiv") :
 					Role == "developer" ? Localize("Developer · Awarded to the lead developer of Reiv") :
-					Localize("Moderator · Awarded by the Reiv team to moderators"), Role});
+							      Localize("Moderator · Awarded by the Reiv team to moderators"),
+					Role});
 			else
 				vBadges.push_back({{}, Role, Role});
 		}
@@ -2930,7 +2937,7 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 		// Playtime badges follow the authoritative Reiv statistics from the server, not the local profile.
 		const bool Friend = pFriend != nullptr;
 		const int64_t HoursPlayed = HasBadgeMetrics ? BadgeMetrics.m_Seconds :
-			(Friend ? std::max<int64_t>(0, pFriend->m_Seconds) : Profile.Seconds());
+							      (Friend ? std::max<int64_t>(0, pFriend->m_Seconds) : Profile.Seconds());
 		Milestone("hours", Localize("Playtime %s · Play %d hours in Reiv"), HoursPlayed / 3600, {10, 100, 300, 750, 1500, 3000});
 	}
 	const std::string_view Layout = (!pFriend || FriendStatsReady) ? Sync.ProfileBadgeLayout(pFriend != nullptr) : std::string_view{};
@@ -3022,7 +3029,6 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 	};
 	if(ShowIdentity && Count)
 	{
-
 		Heading.VSplitLeft(BadgeWidth, &Container, nullptr);
 		Container.HMargin(std::max(0.0f, (Container.h - BadgeSize - 2.0f * BadgeGap) * 0.5f), &Container);
 		if(!Modern)
@@ -3187,12 +3193,12 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 	const int OwnPoints = Client()->InfoState() == IClient::EInfoState::SUCCESS ? Client()->Points() : -1;
 	const auto *pDDNet = ServerBrowser()->Community(IServerBrowser::COMMUNITY_DDNET);
 
-
 	char aValue[24];
 	SLabelProperties Muted;
 	Muted.SetColor(ColorRGBA(0.72f, 0.72f, 0.77f, 1.0f));
 	char aCreated[24] = "—";
-	const auto Created = BadgeMetrics.m_Created > 0 && (!pFriend || FriendStatsReady) ? BadgeMetrics.m_Created : pFriend ? pFriend->m_Created : Profile.CreatedAt();
+	const auto Created = BadgeMetrics.m_Created > 0 && (!pFriend || FriendStatsReady) ? BadgeMetrics.m_Created : pFriend ? pFriend->m_Created :
+															       Profile.CreatedAt();
 	if(Created > 0)
 		str_timestamp_ex(static_cast<time_t>(Created), aCreated, sizeof(aCreated), "%d.%m.%Y");
 	const auto ProfileLabel = [&](const CUIRect &Rect, const char *pText, float Size, bool Secondary = false) {
@@ -3387,7 +3393,6 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			ProfileLabel(DateLabel, Localize("Profile created"), 13.0f * LayoutScale, true);
 			Ui()->DoLabel(&DateValue, aCreated, 13.0f * LayoutScale, TEXTALIGN_MR);
 		}
-
 	}
 	constexpr CLocalProfile::EMode aModes[] = {CLocalProfile::DDRACE, CLocalProfile::GORES, CLocalProfile::FNG,
 		CLocalProfile::BLOCK, CLocalProfile::PVP, CLocalProfile::OTHER};
@@ -3421,8 +3426,10 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 		Totals.VSplitLeft((Totals.w - 2.0f * Gap) / 3.0f, &Play, &Totals);
 		Totals.VSplitLeft(Gap, nullptr, &Totals);
 		Totals.VSplitMid(&Daily, &Third, Gap);
-		const double Average = ShowReiv ? (pFriend ? (FriendStatsReady ? Sync.FriendDaily() : -1.0) :
-			Sync.HaveProfile() ? Sync.DailySeconds() : -1.0) : s_DDStats.m_Average;
+		const double Average = ShowReiv ? (pFriend                   ? (FriendStatsReady ? Sync.FriendDaily() : -1.0) :
+							  Sync.HaveProfile() ? Sync.DailySeconds() :
+									       -1.0) :
+						  s_DDStats.m_Average;
 		Metric(Play, Localize("Total playtime"), FormatTime(ShowReiv ? ReivSeconds : s_DDStats.m_Seconds), ReivStyle::BLUE, "\uF017");
 		Metric(Daily, Localize("Average playtime per day"), FormatTime(Average), ReivStyle::MINT, "\uF073");
 		if(ShowReiv)
@@ -3491,7 +3498,7 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			ProfileLabel(Entry, Value.c_str(), 18.0f * LayoutScale);
 		};
 		const auto ActivityPanel = [&](CUIRect Panel, const char *pTitle, const char *pFirst, const std::string &First,
-			const char *pSecond, const std::string &Second, const char *pIconA, const char *pIconB) {
+						   const char *pSecond, const std::string &Second, const char *pIconA, const char *pIconB) {
 			PanelHeading(Panel, pTitle);
 			CUIRect Top, Bottom;
 			Panel.HSplitMid(&Top, &Bottom);
@@ -3505,9 +3512,11 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			uint64_t ServerSeconds = 0;
 			const bool Available = !pFriend || FriendStatsReady;
 			ActivityPanel(Top, Localize("Profile servers"), Localize("Last server"),
-				!Available ? "—" : pFriend ? RemoteServer(Sync.FriendLastServer()) : ServerName(g_Config.m_ClReivServerName),
+				!Available ? "—" : pFriend ? RemoteServer(Sync.FriendLastServer()) :
+							     ServerName(g_Config.m_ClReivServerName),
 				Localize("Server with most playtime"),
-				!Available ? "—" : pFriend ? RemoteServer(Sync.FriendTopServer()) : ServerName(Profile.MostPlayedServer(ServerSeconds)),
+				!Available ? "—" : pFriend ? RemoteServer(Sync.FriendTopServer()) :
+							     ServerName(Profile.MostPlayedServer(ServerSeconds)),
 				"\uF2F6", "\uF005");
 			const auto Streak = [&](int64_t Days) {
 				char aText[32] = "—";
@@ -3708,8 +3717,10 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 		};
 		const std::string aValues[] = {
 			Points >= 0 ? std::to_string(Points) : Missing,
-			ShowReiv ? std::to_string(CompletedReiv()) : NickStatsAvailable ? std::to_string(pDDNet->FinishedMapCount()) : Missing,
-			ShowReiv ? FormatTime(ReivSeconds) : s_DDStats.m_Seconds >= 0 ? FormatTime(s_DDStats.m_Seconds) : Missing,
+			ShowReiv ? std::to_string(CompletedReiv()) : NickStatsAvailable ? std::to_string(pDDNet->FinishedMapCount()) :
+											  Missing,
+			ShowReiv ? FormatTime(ReivSeconds) : s_DDStats.m_Seconds >= 0 ? FormatTime(s_DDStats.m_Seconds) :
+											Missing,
 			ShowReiv ? Days(Profile.ActiveStreak()) : Missing,
 			ShowReiv ? Days(Profile.BestActiveStreak()) : Missing};
 		const float Width = Summary.w / 5;
@@ -3732,7 +3743,8 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			Label(Symbol, apSymbols[i], 13.0f, Accent);
 			TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 			Label(Caption, apLabels[i], 11.5f, ReivStyle::MUTED);
-			Label(Cell, aValues[i].c_str(), aValues[i] == Missing ? 12.0f : 19.0f, aValues[i] == Missing ? ReivStyle::MUTED : i >= 3 ? Accent : ReivStyle::TEXT);
+			Label(Cell, aValues[i].c_str(), aValues[i] == Missing ? 12.0f : 19.0f, aValues[i] == Missing ? ReivStyle::MUTED : i >= 3 ? Accent :
+																		   ReivStyle::TEXT);
 		}
 		Rule(Details);
 		Details.HSplitTop(10.0f, nullptr, &Details);
@@ -3956,7 +3968,8 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 						aDays[i] += Seconds;
 				}
 				else
-					aDays[i] = TimeMode ? Day.m_aSeconds[Mode] : PointsMode ? Day.m_Points : Day.m_aKills[Mode];
+					aDays[i] = TimeMode ? Day.m_aSeconds[Mode] : PointsMode ? Day.m_Points :
+												  Day.m_aKills[Mode];
 			}
 			// The older profile format retained a limited list of awards, but no daily counters.
 			if(ShowReiv && PointsMode && !Profile.HistoryStart())
@@ -3984,7 +3997,9 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			CUIRect First, Second, Third;
 			Top.VSplitLeft(Top.w * (TimeMode ? 0.37f : 0.32f), &First, &Top);
 			const char *pTitle = Overview ? Localize("Time played in 2 weeks") : PointsMode ? Localize("Points in 2 weeks") :
-				CombatMode ? Localize("Kills in 2 weeks") : Mode == LP::GORES ? Localize("Gores in 2 weeks") : Localize("Other modes in 2 weeks");
+										     CombatMode         ? Localize("Kills in 2 weeks") :
+										     Mode == LP::GORES  ? Localize("Gores in 2 weeks") :
+													  Localize("Other modes in 2 weeks");
 			Summary(First, pTitle, Value(Sum(14)), true);
 			if(TimeMode)
 			{
@@ -4318,13 +4333,17 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 		Add(Localize("Time played"), FormatTime((ShowReiv ? !pFriend || FriendStatsReady : s_DDStats.m_HaveModes) ? static_cast<double>(Seconds) : -1.0));
 		Add(Localize("Playtime share"), ModeShare(Seconds));
 		if(ShowReiv)
-			Add(Localize("Average playtime per day"), FormatTime(pFriend ? (FriendStatsReady ? Sync.FriendDaily(Mode) : -1.0) : Sync.HaveProfile() ? Sync.DailyModeSeconds(Mode) : -1.0));
+			Add(Localize("Average playtime per day"), FormatTime(pFriend ? (FriendStatsReady ? Sync.FriendDaily(Mode) : -1.0) : Sync.HaveProfile() ? Sync.DailyModeSeconds(Mode) :
+																				 -1.0));
 		if(Mode == CLocalProfile::DDRACE)
 		{
-			Add(Localize("Points"), pFriend && ShowReiv ? (pFriend->m_Points < 0 ? "—" : std::to_string(pFriend->m_Points)) : ShowReiv ? (Sync.PublicId()[0] ? (Sync.HaveProfile() ? std::to_string(Sync.Points()) : "—") : std::to_string(Profile.MapPoints())) : Points >= 0 ? std::to_string(Points) : "—");
+			Add(Localize("Points"), pFriend && ShowReiv ? (pFriend->m_Points < 0 ? "—" : std::to_string(pFriend->m_Points)) : ShowReiv ? (Sync.PublicId()[0] ? (Sync.HaveProfile() ? std::to_string(Sync.Points()) : "—") : std::to_string(Profile.MapPoints())) :
+																  Points >= 0      ? std::to_string(Points) :
+																		     "—");
 			const size_t TotalFinished = CompletedReiv();
-			Add(Localize("Completed maps"), ShowReiv ? std::to_string(TotalFinished) :
-				NickStatsAvailable ? std::to_string(pFriend ? s_DDStats.m_FinishedMaps.size() : pDDNet->FinishedMapCount()) : "—");
+			Add(Localize("Completed maps"), ShowReiv           ? std::to_string(TotalFinished) :
+							NickStatsAvailable ? std::to_string(pFriend ? s_DDStats.m_FinishedMaps.size() : pDDNet->FinishedMapCount()) :
+									     "—");
 			int TodayPoints = 0;
 			const auto Day = time_timestamp() / 86400;
 			for(size_t Index = 0; const auto *pAward = pFriend ? nullptr : Profile.PointAward(Index); ++Index)
@@ -4336,7 +4355,7 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 			for(const auto &Map : s_vCatalog)
 			{
 				const bool Finished = ShowReiv ? (FinishedReiv(Map)) :
-					FinishedDDNet(Map.m_Name.Name());
+								 FinishedDDNet(Map.m_Name.Name());
 				if(Finished && (!pHardest || Map.m_Points > pHardest->m_Points))
 					pHardest = &Map;
 			}
@@ -4359,7 +4378,9 @@ void CMenus::RenderLocalProfile(CUIRect View, const char *pFriendId)
 		{
 			Count(Localize(pFriend ? "Race finishes" : "Completed maps"), pFriend ? Sync.FriendMode(Mode).m_Finishes : Profile.GoresFinishCount());
 			if(!pFriend)
-				Add(Localize("Last completed map"), Profile.LastGoresMap()[0] ? Profile.LastGoresMap() : Profile.GoresFinishCount() ? "—" : Localize("No completed maps"), {}, true);
+				Add(Localize("Last completed map"), Profile.LastGoresMap()[0] ? Profile.LastGoresMap() : Profile.GoresFinishCount() ? "—" :
+																		      Localize("No completed maps"),
+					{}, true);
 		}
 		else if(Mode == CLocalProfile::OTHER)
 			Add(Localize("Favorite server"), pFriend ? RemoteServer(Sync.FriendMode(Mode).m_FavoriteServer) : ServerName(Profile.MostPlayedServer(Mode)));
@@ -4859,7 +4880,6 @@ bool CMenus::RenderHslaScrollbars(CUIRect *pRect, unsigned int *pColor, bool Alp
 	return PrevPackedColor != *pColor;
 }
 
-
 // Навигация по списку друзей, заявкам и каталогу игроков.
 void CMenus::RenderReivFriends(CUIRect View)
 {
@@ -4874,7 +4894,15 @@ void CMenus::RenderReivFriends(CUIRect View)
 	CUIRect Sidebar, Row;
 	RenderReivCommunityLayout(View, false, Sidebar, View);
 	static int s_Tab = 0;
-	enum { FRIENDS, RECENT, REQUESTS, FIND, DDNET_FRIENDS, NUM_TABS };
+	enum
+	{
+		FRIENDS,
+		RECENT,
+		REQUESTS,
+		FIND,
+		DDNET_FRIENDS,
+		NUM_TABS
+	};
 	if(m_FriendProfileReturnTab >= 0)
 	{
 		s_Tab = m_FriendProfileReturnTab;
@@ -4997,14 +5025,15 @@ void CMenus::RenderReivFriends(CUIRect View)
 		const char *apFilters[] = {Localize("All"), Localize("Online"), Localize("Offline")};
 		if(Modern)
 			s_Filter = Bay::Tabs(Ui(), View, s_aFilters, apFilters, s_Filter);
-		else for(int Index = 0; Index < 3; ++Index)
-		{
-			CUIRect Filter;
-			Row.VSplitLeft(64.0f, &Filter, &Row);
-			Row.VSplitLeft(4.0f, nullptr, &Row);
-			if(DoButton_Menu(&s_aFilters[Index], apFilters[Index], s_Filter == Index, &Filter))
-				s_Filter = Index;
-		}
+		else
+			for(int Index = 0; Index < 3; ++Index)
+			{
+				CUIRect Filter;
+				Row.VSplitLeft(64.0f, &Filter, &Row);
+				Row.VSplitLeft(4.0f, nullptr, &Row);
+				if(DoButton_Menu(&s_aFilters[Index], apFilters[Index], s_Filter == Index, &Filter))
+					s_Filter = Index;
+			}
 		View.HSplitTop(6.0f, nullptr, &View);
 	}
 	static CScrollRegion s_aScroll[NUM_TABS];
@@ -5073,8 +5102,10 @@ void CMenus::RenderReivFriends(CUIRect View)
 			m_FriendProfileReturnTab = s_Tab;
 		}
 		Label(Status, Incoming ? Localize("Incoming request") : Outgoing ? Localize("Invitation sent") :
-			Player.m_Online ? (Player.m_Address.empty() ? Localize("Online") : Localize("In game")) :
-			Friend ? Localize("Offline") : "", 10.0f, Player.m_Online ? ReivStyle::MINT : ReivStyle::MUTED);
+								Player.m_Online  ? (Player.m_Address.empty() ? Localize("Online") : Localize("In game")) :
+								Friend           ? Localize("Offline") :
+										   "",
+			10.0f, Player.m_Online ? ReivStyle::MINT : ReivStyle::MUTED);
 		Label(Server, Player.m_Server.empty() ? Player.m_Address.c_str() : Player.m_Server.c_str(), 8.5f, ReivStyle::MUTED);
 		Primary.Margin(2.0f, &Primary);
 		Secondary.Margin(2.0f, &Secondary);

@@ -1,8 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_scrollregion.h>
 
 #include <base/str.h>
 
@@ -19,6 +17,7 @@
 #include <game/client/components/nameplates.h>
 #include <game/client/components/skins.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
 #include <game/client/skin.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
@@ -604,9 +603,9 @@ void CMenus::RenderSettingsAppearance(CUIRect MainView)
 		if(g_Config.m_ClNamePlatesPing != 0)
 		{
 			if(Bay)
-			Button = ReivStyle::Bay::ControlRow(LeftView, 20.0f);
-		else
-			LeftView.HSplitTop(LineSize, &Button, &LeftView);
+				Button = ReivStyle::Bay::ControlRow(LeftView, 20.0f);
+			else
+				LeftView.HSplitTop(LineSize, &Button, &LeftView);
 			Button.VSplitLeft(12.0f, nullptr, &Button);
 			if(DoButton_CheckBox(&s_NumericNameplatePing, Localize("Show ping as a number"), g_Config.m_ClNamePlatesPing == 2, &Button))
 				g_Config.m_ClNamePlatesPing = g_Config.m_ClNamePlatesPing == 2 ? 1 : 2;
@@ -615,9 +614,8 @@ void CMenus::RenderSettingsAppearance(CUIRect MainView)
 		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_ClNamePlatesIds, Localize("Show client IDs in name plates"), &g_Config.m_ClNamePlatesIds, &LeftView, Bay ? 42.0f : LineSize);
 		if(g_Config.m_ClNamePlatesIds > 0)
 			DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_ClNamePlatesIdsSeparateLine, Localize("Show client IDs on a separate line"), &g_Config.m_ClNamePlatesIdsSeparateLine, &LeftView, Bay ? 42.0f : LineSize);
-		else
-			if(!Bay)
-				LeftView.HSplitTop(LineSize, nullptr, &LeftView);
+		else if(!Bay)
+			LeftView.HSplitTop(LineSize, nullptr, &LeftView);
 		if(Bay)
 			Button = ReivStyle::Bay::ControlRow(LeftView, 20.0f);
 		else

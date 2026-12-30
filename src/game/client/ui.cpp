@@ -3,13 +3,11 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "ui.h"
+
 #include "components/sounds.h"
-#include "ui_animation.h"
-
-#include <unordered_map>
-#include "reiv_style.h"
 #include "reiv_bay.h"
-
+#include "reiv_style.h"
+#include "ui_animation.h"
 #include "ui_scrollregion.h"
 
 #include <base/dbg.h>
@@ -21,11 +19,13 @@
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/input.h>
-#include <engine/sound.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
+#include <engine/sound.h>
 
 #include <game/localization.h>
+
+#include <unordered_map>
 
 constexpr float TOOLTIP_FONTSIZE = 14.0f;
 
@@ -1728,7 +1728,9 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 
 	CUIRect Handle;
 	const float KnobWidth = std::min({11.0f, pRect->h, Rail.w});
-	Rail.VSplitLeft(pColorInner ? 8.0f : g_Config.m_ClReivMenus ? KnobWidth : std::clamp(33.0f, Rail.h, Rail.w / 3.0f), &Handle, nullptr);
+	Rail.VSplitLeft(pColorInner ? 8.0f : g_Config.m_ClReivMenus ? KnobWidth :
+								      std::clamp(33.0f, Rail.h, Rail.w / 3.0f),
+		&Handle, nullptr);
 	Handle.x += (Rail.w - Handle.w) * Current;
 
 	CUIRect HandleArea = Handle;

@@ -1,10 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_scrollregion.h>
-
-#include <game/client/reiv_style.h>
 
 #include <base/dbg.h>
 #include <base/fs.h>
@@ -20,8 +16,11 @@
 #include <game/client/components/background.h>
 #include <game/client/components/mapimages.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
 #include <algorithm>
@@ -323,7 +322,7 @@ void CMenus::RenderSettingsDDNet(CUIRect MainView)
 	{
 		Miscellaneous.HSplitTop(30.0f, &Label, &Miscellaneous);
 		Miscellaneous.HSplitTop(5.0f, nullptr, &Miscellaneous);
-	
+
 		Ui()->DoLabel(&Label, Localize("Miscellaneous"), 20.0f, TEXTALIGN_ML);
 	}
 

@@ -2,8 +2,6 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #ifndef GAME_CLIENT_COMPONENTS_HUD_H
 #define GAME_CLIENT_COMPONENTS_HUD_H
-#include <deque>
-
 #include <engine/client.h>
 #include <engine/console.h>
 #include <engine/shared/protocol.h>
@@ -13,6 +11,8 @@
 
 #include <game/client/component.h>
 #include <game/client/ui_rect.h>
+
+#include <deque>
 
 struct SScoreInfo
 {
@@ -189,7 +189,7 @@ class CHud : public CComponent
 		char m_aSkinName[MAX_NAME_LENGTH] = {};
 		char m_aSkinClan[MAX_CLAN_LENGTH] = {};
 		int64_t m_Time = 0;
-		};
+	};
 	CCombatCard m_CombatCard;
 	void QueueCombatIsland(const char *pText, int Duration = 3);
 	CRival &RivalFor(int Connection, int ClientId);

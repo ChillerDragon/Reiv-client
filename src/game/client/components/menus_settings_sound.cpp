@@ -1,12 +1,12 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_scrollregion.h>
 
 #include <engine/shared/config.h>
 #include <engine/sound.h>
 
+#include <game/client/reiv_bay.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
 void CMenus::RenderSettingsSound(CUIRect MainView)

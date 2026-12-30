@@ -9,38 +9,38 @@
 #include <base/str.h>
 #include <base/time.h>
 
-#include <engine/graphics.h>
 #include <engine/client/ui_layer.h>
+#include <engine/graphics.h>
 
-#include <game/localization.h>
 #include <game/client/reiv_style.h>
+#include <game/localization.h>
 
 namespace
 {
-// Retain only paint data on close. The owner can immediately release its popup
-// context and input is returned to the underlying screen in the same frame.
-struct SDropdownPaint
-{
-	CUIRect m_Rect;
-	struct SLine
+	// Retain only paint data on close. The owner can immediately release its popup
+	// context and input is returned to the underlying screen in the same frame.
+	struct SDropdownPaint
 	{
 		CUIRect m_Rect;
-		std::string m_Text;
+		struct SLine
+		{
+			CUIRect m_Rect;
+			std::string m_Text;
+		};
+		std::vector<SLine> m_vLines;
+		const SPopupMenuId *m_pId = nullptr;
+		float m_FontSize = 0;
+		int64_t m_ClosedAt = 0;
+		float m_Alpha = 1.0f;
 	};
-	std::vector<SLine> m_vLines;
-	const SPopupMenuId *m_pId = nullptr;
-	float m_FontSize = 0;
-	int64_t m_ClosedAt = 0;
-	float m_Alpha = 1.0f;
-};
-SDropdownPaint gs_Dropdown;
-struct SModalMotion
-{
-	int64_t m_Start = 0;
-	int64_t m_Close = 0;
-	float m_From = 1;
-};
-SModalMotion gs_Modal;
+	SDropdownPaint gs_Dropdown;
+	struct SModalMotion
+	{
+		int64_t m_Start = 0;
+		int64_t m_Close = 0;
+		float m_From = 1;
+	};
+	SModalMotion gs_Modal;
 }
 
 void CUi::DoPopupMenu(const SPopupMenuId *pId, float X, float Y, float Width, float Height, void *pContext, FPopupMenuFunction pfnFunc, const SPopupMenuProperties &Props)
@@ -171,7 +171,8 @@ void CUi::RenderPopupMenus()
 			gs_Dropdown.m_vLines.clear();
 			m_DrawOpacity *= Alpha;
 		}
-		const float Radius = g_Config.m_ClReivMenus ? 10.6667f : PopupMenu.m_Props.m_Shadow ? 7.0f : 3.0f;
+		const float Radius = g_Config.m_ClReivMenus ? 10.6667f : PopupMenu.m_Props.m_Shadow ? 7.0f :
+												      3.0f;
 		if(PopupMenu.m_Props.m_Shadow)
 			ReivStyle::DrawShadow(PopupRect, Radius, Alpha, PopupMenu.m_Props.m_Corners);
 		PopupRect.Draw(g_Config.m_ClReivMenus && !CustomFrame ? ColorRGBA(0x46505D).WithAlpha(Alpha * Alpha) : PopupMenu.m_Props.m_BorderColor, PopupMenu.m_Props.m_Corners, Radius);

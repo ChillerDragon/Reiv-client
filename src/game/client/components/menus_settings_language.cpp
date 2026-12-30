@@ -1,7 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
-#include <game/client/reiv_bay.h>
 
 #include <base/str.h>
 
@@ -11,6 +10,7 @@
 
 #include <game/client/components/countryflags.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_scrollregion.h>

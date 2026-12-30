@@ -2,6 +2,7 @@
 
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 #include "menus_start.h"
+
 #include "sounds.h"
 
 #include <base/net.h>
@@ -9,21 +10,22 @@
 #include <base/time.h>
 
 #include <engine/client/updater.h>
-#include <generated/client_data.h>
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/image.h>
 #include <engine/keys.h>
 #include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
-#include <engine/storage.h>
 #include <engine/sound.h>
+#include <engine/storage.h>
 #include <engine/textrender.h>
 
-#include <game/client/reiv_bay.h>
-#include <game/client/reiv_style.h>
+#include <generated/client_data.h>
+
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
 #include <game/client/render.h>
 #include <game/client/ui.h>
 #include <game/client/ui_animation.h>
@@ -322,7 +324,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 		TextRender()->SetRenderFlags(PreviousFlags);
 	};
 	constexpr unsigned IconFlags = TEXT_RENDER_FLAG_NO_FIRST_CHARACTER_X_BEARING |
-		TEXT_RENDER_FLAG_NO_LAST_CHARACTER_ADVANCE | TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT;
+				       TEXT_RENDER_FLAG_NO_LAST_CHARACTER_ADVANCE | TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT;
 	const auto Icon = [&](const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) {
 		const unsigned PreviousFlags = TextRender()->GetRenderFlags();
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
@@ -417,8 +419,18 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 	else
 		Label(Logo, "REIV", Logo.h * 0.80f, ReivStyle::MINT);
 
-
-	enum ENav { PLAY, FRIENDS, WORKSHOP, LOCAL, DEMOS, EDITOR, SETTINGS, QUIT, NUM_NAV };
+	enum ENav
+	{
+		PLAY,
+		FRIENDS,
+		WORKSHOP,
+		LOCAL,
+		DEMOS,
+		EDITOR,
+		SETTINGS,
+		QUIT,
+		NUM_NAV
+	};
 	static CButtonContainer s_aNav[NUM_NAV], s_LocalConnect;
 	static UiAnimation::CFloat s_LocalState;
 	const bool Running = GameClient()->m_LocalServer.IsServerRunning();
@@ -458,8 +470,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 		const bool Primary = i == PLAY;
 		const bool LocalRow = i == LOCAL;
 		constexpr float DrawScale = 1.0f;
-		const float Hover = Backdrop ? 0.0f : std::max(Ui()->ButtonHover(&s_aNav[i]),
-			LocalRow && Running ? Ui()->ButtonHover(&s_LocalConnect) : 0.0f);
+		const float Hover = Backdrop ? 0.0f : std::max(Ui()->ButtonHover(&s_aNav[i]), LocalRow && Running ? Ui()->ButtonHover(&s_LocalConnect) : 0.0f);
 		const CUIRect Draw = ReivStyle::Bay::Face(Ui(), Graphics(), &s_aNav[i], aRows[i],
 			Primary ? ReivStyle::Bay::ERole::Primary : ReivStyle::Bay::ERole::Navigation, Backdrop, Hover);
 		CUIRect Caption = Draw;
@@ -478,7 +489,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 
 		const auto TextColor = Primary ? ReivStyle::Bay::Ink : ReivStyle::Bay::Accent;
 		const ColorRGBA IconColor = i == QUIT ? ColorRGBA(mix(TextColor.r, Danger.r, Hover),
-			mix(TextColor.g, Danger.g, Hover), mix(TextColor.b, Danger.b, Hover), 1.0f) : TextColor;
+								mix(TextColor.g, Danger.g, Hover), mix(TextColor.b, Danger.b, Hover), 1.0f) :
+							TextColor;
 		CUIRect Hit = aRows[i];
 		if(LocalRow)
 		{
@@ -672,7 +684,6 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 	if(!Backdrop && Ui()->DoButtonLogic(&s_Profile, 0, &ProfileHit, BUTTONFLAG_LEFT))
 		NewPage = CMenus::PAGE_PROFILE;
 
-
 	const char *pAddress = g_Config.m_ClReivServerAddress;
 	NETADDR Addr{};
 	const bool HaveServer = pAddress[0] && net_addr_from_str(&Addr, pAddress) == 0;
@@ -694,7 +705,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView, bool Backdrop, const CUIRect
 			ServerBrowser()->RequestRecentServer(Addr);
 		}
 		const auto *pEntry = HaveServer ? ServerBrowser()->Find(Addr) : nullptr;
-		const auto *pInfo = pEntry && pEntry->m_GotInfo ? &pEntry->m_Info : HaveServer ? ServerBrowser()->RecentServer(Addr) : nullptr;
+		const auto *pInfo = pEntry && pEntry->m_GotInfo ? &pEntry->m_Info : HaveServer ? ServerBrowser()->RecentServer(Addr) :
+												 nullptr;
 		const char *pName = pInfo && pInfo->m_aName[0] ? pInfo->m_aName : g_Config.m_ClReivServerName;
 		Info.HSplitTop(19.0f * Scale, &Row, &Info);
 		// Fit in the unscaled card so hover never changes a line's fit step.

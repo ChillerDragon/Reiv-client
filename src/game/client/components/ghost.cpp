@@ -2,24 +2,20 @@
 
 #include "ghost.h"
 
-#include <base/log.h>
+#include <base/bytes.h>
+#include <base/hash.h>
 #include <base/io.h>
+#include <base/log.h>
 #include <base/mem.h>
 #include <base/process.h>
 #include <base/time.h>
-#include <base/hash.h>
-#include <base/bytes.h>
-
-#include <charconv>
-#include <algorithm>
-#include <string_view>
 
 #include <engine/engine.h>
 #include <engine/ghost.h>
 #include <engine/graphics.h>
 #include <engine/http.h>
-#include <engine/shared/jobs.h>
 #include <engine/shared/config.h>
+#include <engine/shared/jobs.h>
 #include <engine/storage.h>
 
 #include <game/client/components/menus.h>
@@ -28,6 +24,10 @@
 #include <game/client/gameclient.h>
 #include <game/client/local_profile.h>
 #include <game/client/race.h>
+
+#include <algorithm>
+#include <charconv>
+#include <string_view>
 
 const char *CGhost::ms_pGhostDir = "ghosts";
 
@@ -131,7 +131,8 @@ protected:
 	}
 
 public:
-	CGhostCloudReadJob(IStorage *pStorage, std::string Path) : m_pStorage(pStorage), m_Path(std::move(Path)) {}
+	CGhostCloudReadJob(IStorage *pStorage, std::string Path) :
+		m_pStorage(pStorage), m_Path(std::move(Path)) {}
 	const std::vector<unsigned char> &Data() const { return m_vData; }
 };
 

@@ -29,24 +29,24 @@
 
 namespace
 {
-void UpdateBindCommand(CBinds &Binds, const CBindSlot &Key, const std::string &Command, bool Add)
-{
-	if(Key.m_Key == KEY_UNKNOWN)
-		return;
-	auto vCommands = CBinds::SplitBindCommands(Binds.Get(Key));
-	if(Add && std::find(vCommands.begin(), vCommands.end(), Command) == vCommands.end())
-		vCommands.push_back(Command);
-	else if(!Add)
-		std::erase(vCommands, Command);
-	std::string Combined;
-	for(const auto &Entry : vCommands)
+	void UpdateBindCommand(CBinds &Binds, const CBindSlot &Key, const std::string &Command, bool Add)
 	{
-		if(!Combined.empty())
-			Combined += "; ";
-		Combined += Entry;
+		if(Key.m_Key == KEY_UNKNOWN)
+			return;
+		auto vCommands = CBinds::SplitBindCommands(Binds.Get(Key));
+		if(Add && std::find(vCommands.begin(), vCommands.end(), Command) == vCommands.end())
+			vCommands.push_back(Command);
+		else if(!Add)
+			std::erase(vCommands, Command);
+		std::string Combined;
+		for(const auto &Entry : vCommands)
+		{
+			if(!Combined.empty())
+				Combined += "; ";
+			Combined += Entry;
+		}
+		Binds.Bind(Key.m_Key, Combined.c_str(), false, Key.m_ModifierMask);
 	}
-	Binds.Bind(Key.m_Key, Combined.c_str(), false, Key.m_ModifierMask);
-}
 }
 
 inline constexpr float HEADER_FONT_SIZE = 16.0f;
@@ -739,7 +739,8 @@ void CMenusSettingsControls::RenderBindVisualizer(CUIRect View)
 		Binds.GetKeyBindName(Cap.m_Key, Mods, aName, sizeof(aName));
 		const bool Match = Matches(aName, pBind);
 		Rect.Margin(1.0f, &Rect);
-		const ColorRGBA Tint = Selected ? ReivStyle::MINT : pBind[0] ? ReivStyle::SELECTION : ReivStyle::SURFACE_LIGHT;
+		const ColorRGBA Tint = Selected ? ReivStyle::MINT : pBind[0] ? ReivStyle::SELECTION :
+									       ReivStyle::SURFACE_LIGHT;
 		Rect.Draw(Tint.WithAlpha(Match ? 0.94f : 0.25f), IGraphics::CORNER_ALL, 3.0f);
 		const float Font = std::clamp(Rect.w * 0.27f, 5.0f, 10.0f);
 		const bool Clicked = Ui()->DoButtonLogic(&s_aKeys[Cap.m_Key], 0, &Rect, BUTTONFLAG_LEFT) != 0;
@@ -777,7 +778,7 @@ void CMenusSettingsControls::RenderBindVisualizer(CUIRect View)
 		Mouse.Draw(ReivStyle::SURFACE.WithAlpha(0.90f), IGraphics::CORNER_ALL, Mouse.h * 0.35f);
 	const auto MouseKey = [&](int Code, const char *pLabel, int Column, int Line) {
 		Key({Code, pLabel}, {Mouse.x + 6.0f + Column * (Mouse.w - 12.0f) / 3.0f,
-			Mouse.y + 5.0f + Line * (Mouse.h - 10.0f) / 4.0f, (Mouse.w - 12.0f) / 3.0f, (Mouse.h - 10.0f) / 4.0f});
+					    Mouse.y + 5.0f + Line * (Mouse.h - 10.0f) / 4.0f, (Mouse.w - 12.0f) / 3.0f, (Mouse.h - 10.0f) / 4.0f});
 	};
 	MouseKey(KEY_MOUSE_1, "L", 0, 0);
 	MouseKey(KEY_MOUSE_WHEEL_UP, "↑", 1, 0);

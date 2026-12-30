@@ -1,9 +1,10 @@
 #ifndef GAME_CLIENT_COMPONENTS_PET_H
 #define GAME_CLIENT_COMPONENTS_PET_H
 
+#include <engine/shared/protocol.h>
+
 #include <game/client/component.h>
 #include <game/client/reiv_sync.h>
-#include <engine/shared/protocol.h>
 
 #include <array>
 
