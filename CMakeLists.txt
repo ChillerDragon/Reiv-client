@@ -1252,10 +1252,10 @@ set(EXPECTED_DATA
   audio/hook_noattach-02.wv
   audio/hook_noattach-03.wv
   audio/music_menu.wv
-  audio/reiv-menu-hover.wv
   audio/reiv-menu-click.wv
   audio/reiv-menu-glass-click.wv
   audio/reiv-menu-glass-hover.wv
+  audio/reiv-menu-hover.wv
   audio/reiv-menu-wood-click.wv
   audio/reiv-menu-wood-hover.wv
   audio/sfx_ctf_cap_pl.wv
@@ -1362,15 +1362,15 @@ set(EXPECTED_DATA
   background_noise.png
   blob.png
   censorlist.txt
+  client-badges/Reiv-icon-128.png
+  client-badges/Reiv-icon-64.png
+  client-badges/Reiv-icon-fake.png
+  client-badges/Reiv-icon.png
   client-badges/ascendclient.png
   client-badges/chillerbotux.png
   client-badges/duckicon.png
   client-badges/fclient.png
   client-badges/gamer.png
-  client-badges/Reiv-icon-64.png
-  client-badges/Reiv-icon-128.png
-  client-badges/Reiv-icon-fake.png
-  client-badges/Reiv-icon.png
   client-badges/kaizoicon.png
   client-badges/license.txt
   client-badges/reiv-age-0.png
@@ -1379,6 +1379,8 @@ set(EXPECTED_DATA
   client-badges/reiv-age-3.png
   client-badges/reiv-age-4.png
   client-badges/reiv-age-5.png
+  client-badges/reiv-developer.png
+  client-badges/reiv-founder.png
   client-badges/reiv-hours-0.png
   client-badges/reiv-hours-1.png
   client-badges/reiv-hours-2.png
@@ -1391,8 +1393,6 @@ set(EXPECTED_DATA
   client-badges/reiv-maps-3.png
   client-badges/reiv-maps-4.png
   client-badges/reiv-maps-5.png
-  client-badges/reiv-developer.png
-  client-badges/reiv-founder.png
   client-badges/reiv-moderator.png
   client-badges/rushieicon.png
   client-badges/zillywoods.png
@@ -1970,6 +1970,7 @@ set(EXPECTED_DATA
   skins/random.png
   skins/redbopp.png
   skins/redstripe.png
+  skins/reiv_trash_bag.png
   skins/saddo.png
   skins/santa_bluekitty.png
   skins/santa_bluestripe.png
@@ -1993,7 +1994,6 @@ set(EXPECTED_DATA
   skins/twintri.png
   skins/veteran.png
   skins/voodoo_tee.png
-  skins/reiv_trash_bag.png
   skins/warpaint.png
   skins/wartee.png
   skins/whis.png
@@ -2709,6 +2709,7 @@ if(CLIENT)
     sqlite.cpp
     steam.cpp
     text.cpp
+    ui_layer.h
     updater.cpp
     updater.h
     video.cpp
@@ -2786,9 +2787,8 @@ if(CLIENT)
     components/menus_ingame.cpp
     components/menus_ingame_touch_controls.cpp
     components/menus_ingame_touch_controls.h
-    components/menus_settings.cpp
     components/menus_messenger.cpp
-    components/reiv_emoji_catalog.inc
+    components/menus_settings.cpp
     components/menus_settings_appearance.cpp
     components/menus_settings_assets.cpp
     components/menus_settings_controls.cpp
@@ -2818,8 +2818,10 @@ if(CLIENT)
     components/players.h
     components/race_demo.cpp
     components/race_demo.h
+    components/reiv_island_transition.h
     components/scoreboard.cpp
     components/scoreboard.h
+    components/settings_search_entries.h
     components/skins.cpp
     components/skins.h
     components/skins7.cpp
@@ -2842,8 +2844,6 @@ if(CLIENT)
     lineinput.h
     local_profile.cpp
     local_profile.h
-    reiv_sync.cpp
-    reiv_sync.h
     pickup_data.cpp
     pickup_data.h
     prediction/entities/character.cpp
@@ -2868,6 +2868,12 @@ if(CLIENT)
     projectile_data.h
     race.cpp
     race.h
+    reiv_bay.h
+    reiv_style.h
+    reiv_sync.cpp
+    reiv_sync.h
+    reiv_system_chat.h
+    reiv_war.h
     render.cpp
     render.h
     sixup_translate_connless.cpp
@@ -2879,6 +2885,7 @@ if(CLIENT)
     tooltips.h
     ui.cpp
     ui.h
+    ui_animation.h
     ui_listbox.cpp
     ui_listbox.h
     ui_popups.cpp
@@ -2886,6 +2893,7 @@ if(CLIENT)
     ui_rect.h
     ui_scrollregion.cpp
     ui_scrollregion.h
+    ui_visibility.h
     # tidy-alphabetical-end
   )
   set_src(GAME_EDITOR GLOB_RECURSE src/game/editor
