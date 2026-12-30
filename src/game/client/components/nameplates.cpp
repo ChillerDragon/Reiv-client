@@ -4,8 +4,6 @@
 
 #include <base/time.h>
 
-#include <game/client/reiv_war.h>
-
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
@@ -17,6 +15,7 @@
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/prediction/entities/character.h>
+#include <game/client/reiv_war.h>
 
 #include <memory>
 #include <vector>
@@ -357,8 +356,7 @@ public:
 	{
 		m_ClientId = Data.m_ClientId;
 		m_Alpha = Data.m_Color.a;
-		m_Visible = Data.m_InGame && Data.m_ShowName && (This.HasReivBadgeArtwork(m_ClientId) ||
-			(g_Config.m_ClClientBadges && This.DetectedClient(m_ClientId)));
+		m_Visible = Data.m_InGame && Data.m_ShowName && (This.HasReivBadgeArtwork(m_ClientId) || (g_Config.m_ClClientBadges && This.DetectedClient(m_ClientId)));
 		m_IconSize = Data.m_FontSize * 0.82f;
 		m_Size = vec2(m_IconSize, m_IconSize);
 		m_Padding.x = Data.m_FontSize * 0.16f;
@@ -374,6 +372,7 @@ class CNamePlatePartFlag : public CNamePlatePart
 {
 	int m_Country = -1;
 	float m_Alpha = 1.0f;
+
 public:
 	explicit CNamePlatePartFlag(CGameClient &Game) :
 		CNamePlatePart(Game) {}

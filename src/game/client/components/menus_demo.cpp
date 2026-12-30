@@ -2,11 +2,9 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 
-#include "maplayers.h"
 #include "mapimages.h"
+#include "maplayers.h"
 #include "menus.h"
-
-#include <game/client/reiv_style.h>
 
 #include <base/fs.h>
 #include <base/hash.h>
@@ -18,27 +16,28 @@
 #include <engine/client.h>
 #include <engine/demo.h>
 #include <engine/engine.h>
+#include <engine/font_icons.h>
+#include <engine/graphics.h>
+#include <engine/keys.h>
 #include <engine/map.h>
 #include <engine/shared/datafile.h>
 #include <engine/shared/demo.h>
 #include <engine/shared/jobs.h>
-#include <game/mapitems.h>
-#include <game/gamecore.h>
-#include <generated/protocol7.h>
-#include <engine/font_icons.h>
-#include <engine/graphics.h>
-#include <engine/keys.h>
 #include <engine/shared/localization.h>
 #include <engine/storage.h>
 #include <engine/textrender.h>
 
 #include <generated/client_data.h>
+#include <generated/protocol7.h>
 
 #include <game/client/components/console.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_style.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
+#include <game/gamecore.h>
 #include <game/localization.h>
+#include <game/mapitems.h>
 
 #include <chrono>
 
@@ -1383,7 +1382,8 @@ void CMenus::RenderDemoBrowserList(CUIRect ListView, bool &WasListboxItemActivat
 				TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 				TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING);
 			}
-			const char *pCaption = Reiv && Col.m_Id == COL_MARKERS ? Localize("Type") : Col.m_FontIcon ? Col.m_pCaption : Localize(Col.m_pCaption);
+			const char *pCaption = Reiv && Col.m_Id == COL_MARKERS ? Localize("Type") : Col.m_FontIcon ? Col.m_pCaption :
+														     Localize(Col.m_pCaption);
 			const int ButtonPressed = DoButton_GridHeader(&Col.m_Id, pCaption, g_Config.m_BrDemoSort == Col.m_Sort, &Col.m_Rect, Col.m_FontIcon && !Reiv ? TEXTALIGN_MC : TEXTALIGN_ML);
 			if(Col.m_pTooltip != nullptr)
 			{
@@ -1499,8 +1499,11 @@ void CMenus::RenderDemoBrowserList(CUIRect ListView, bool &WasListboxItemActivat
 				{
 					const int Type = ReivDemoType(pItem->m_aFilename, m_ReivDemoFilter);
 					const char *pType = pItem->NumMarkers() > 0 ? Localize("Markers") :
-						Type == 2 ? Localize("Auto demo") : Type == 3 ? Localize("Replays") : Localize("Manual demos");
-					const ColorRGBA Tint = Type == 2 ? ReivStyle::MINT : Type == 3 ? ReivStyle::BLUE : ReivStyle::VIOLET;
+							    Type == 2               ? Localize("Auto demo") :
+							    Type == 3               ? Localize("Replays") :
+										      Localize("Manual demos");
+					const ColorRGBA Tint = Type == 2 ? ReivStyle::MINT : Type == 3 ? ReivStyle::BLUE :
+													 ReivStyle::VIOLET;
 					CUIRect Chip;
 					Button.VSplitLeft(std::min(Button.w - 3.0f, TextRender()->TextWidth(9.0f, pType) + 10.0f), &Chip, nullptr);
 					Chip.HMargin(6.0f, &Chip);
@@ -1546,159 +1549,159 @@ void CMenus::RenderDemoBrowserList(CUIRect ListView, bool &WasListboxItemActivat
 
 namespace
 {
-class CDemoPreviewJob final : public IJob, private CDemoPlayer::IListener
-{
-	IStorage *m_pStorage;
-	int m_StorageType;
-	bool m_Sixup = false;
-
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	class CDemoPreviewJob final : public IJob, private CDemoPlayer::IListener
 	{
-		if(!m_vCharacters.empty() || Size < (int)sizeof(CSnapshot))
-			return;
-		const auto *pSnapshot = static_cast<const CSnapshot *>(pData);
-		for(int i = 0; i < pSnapshot->NumItems(); ++i)
+		IStorage *m_pStorage;
+		int m_StorageType;
+		bool m_Sixup = false;
+
+		void OnDemoPlayerSnapshot(void *pData, int Size) override
 		{
-			const auto *pItem = pSnapshot->GetItem(i);
-			const int ItemSize = pSnapshot->GetItemSize(i);
-			const int Id = pItem->Id();
-			if(Id >= MAX_CLIENTS)
-				continue;
-			if(m_Sixup && pItem->InternalType() == protocol7::NETOBJTYPE_CHARACTER && ItemSize >= (int)sizeof(protocol7::CNetObj_Character))
+			if(!m_vCharacters.empty() || Size < (int)sizeof(CSnapshot))
+				return;
+			const auto *pSnapshot = static_cast<const CSnapshot *>(pData);
+			for(int i = 0; i < pSnapshot->NumItems(); ++i)
 			{
-				const auto *pCharacter = reinterpret_cast<const protocol7::CNetObj_Character *>(pItem->Data());
-				m_vCharacters.push_back({vec2(pCharacter->m_X, pCharacter->m_Y), Id, pCharacter->m_Angle, pCharacter->m_Emote});
-			}
-			else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_CHARACTER && ItemSize >= (int)sizeof(CNetObj_Character))
-			{
-				const auto *pCharacter = reinterpret_cast<const CNetObj_Character *>(pItem->Data());
-				m_vCharacters.push_back({vec2(pCharacter->m_X, pCharacter->m_Y), Id, pCharacter->m_Angle, pCharacter->m_Emote});
-			}
-			else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_CLIENTINFO && ItemSize >= (int)sizeof(CNetObj_ClientInfo))
-			{
-				const auto *pInfo = reinterpret_cast<const CNetObj_ClientInfo *>(pItem->Data());
-				auto &Skin = m_aSkins[Id];
-				IntsToStr(pInfo->m_aSkin, std::size(pInfo->m_aSkin), Skin.m_aName, sizeof(Skin.m_aName));
-				Skin.m_Custom = pInfo->m_UseCustomColor != 0;
-				Skin.m_Body = pInfo->m_ColorBody;
-				Skin.m_Feet = pInfo->m_ColorFeet;
-			}
-			else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_PLAYERINFO && ItemSize >= (int)sizeof(CNetObj_PlayerInfo))
-			{
-				const auto *pPlayer = reinterpret_cast<const CNetObj_PlayerInfo *>(pItem->Data());
-				if(pPlayer->m_Local)
-					m_LocalId = Id;
+				const auto *pItem = pSnapshot->GetItem(i);
+				const int ItemSize = pSnapshot->GetItemSize(i);
+				const int Id = pItem->Id();
+				if(Id >= MAX_CLIENTS)
+					continue;
+				if(m_Sixup && pItem->InternalType() == protocol7::NETOBJTYPE_CHARACTER && ItemSize >= (int)sizeof(protocol7::CNetObj_Character))
+				{
+					const auto *pCharacter = reinterpret_cast<const protocol7::CNetObj_Character *>(pItem->Data());
+					m_vCharacters.push_back({vec2(pCharacter->m_X, pCharacter->m_Y), Id, pCharacter->m_Angle, pCharacter->m_Emote});
+				}
+				else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_CHARACTER && ItemSize >= (int)sizeof(CNetObj_Character))
+				{
+					const auto *pCharacter = reinterpret_cast<const CNetObj_Character *>(pItem->Data());
+					m_vCharacters.push_back({vec2(pCharacter->m_X, pCharacter->m_Y), Id, pCharacter->m_Angle, pCharacter->m_Emote});
+				}
+				else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_CLIENTINFO && ItemSize >= (int)sizeof(CNetObj_ClientInfo))
+				{
+					const auto *pInfo = reinterpret_cast<const CNetObj_ClientInfo *>(pItem->Data());
+					auto &Skin = m_aSkins[Id];
+					IntsToStr(pInfo->m_aSkin, std::size(pInfo->m_aSkin), Skin.m_aName, sizeof(Skin.m_aName));
+					Skin.m_Custom = pInfo->m_UseCustomColor != 0;
+					Skin.m_Body = pInfo->m_ColorBody;
+					Skin.m_Feet = pInfo->m_ColorFeet;
+				}
+				else if(!m_Sixup && pItem->InternalType() == NETOBJTYPE_PLAYERINFO && ItemSize >= (int)sizeof(CNetObj_PlayerInfo))
+				{
+					const auto *pPlayer = reinterpret_cast<const CNetObj_PlayerInfo *>(pItem->Data());
+					if(pPlayer->m_Local)
+						m_LocalId = Id;
+				}
 			}
 		}
-	}
 
-	void OnDemoPlayerMessage(void *, int) override {}
+		void OnDemoPlayerMessage(void *, int) override {}
 
-	void Run() override
-	{
-		auto pDelta = std::make_unique<CSnapshotDelta>();
-		auto pDelta7 = std::make_unique<CSnapshotDelta>();
-		const CNetObjHandler Handler;
-		const protocol7::CNetObjHandler Handler7;
-		for(int i = 1; i < NUM_NETOBJTYPES; ++i)
-			pDelta->SetStaticsize(i, Handler.GetObjSize(i));
-		for(int i = 1; i < protocol7::NUM_NETOBJTYPES; ++i)
-			pDelta7->SetStaticsize(i, Handler7.GetObjSize(i));
-		const auto StopPlayer = [](CDemoPlayer *pPlayer) {
-			if(pPlayer->IsPlaying())
-				pPlayer->Stop();
-			delete pPlayer;
-		};
-		const std::unique_ptr<CDemoPlayer, decltype(StopPlayer)> pPlayer(new CDemoPlayer(pDelta.get(), pDelta7.get(), false), StopPlayer);
-		if(pPlayer->Load(m_pStorage, m_Path.c_str(), m_StorageType) != 0)
-			return;
-		m_Sixup = pPlayer->IsSixup();
-		pPlayer->SetListener(this);
-		pPlayer->Play(false);
-		if(m_vCharacters.empty())
-			return;
-		const CMapInfo &Map = *pPlayer->GetMapInfo();
-		if(!str_valid_filename(Map.m_aName))
-			return;
-		const auto OpenMap = [&](const char *pPath) {
-			m_pMap->Unload();
-			return m_pMap->Load(Map.m_aName, m_pStorage, pPath, IStorage::TYPE_ALL) && m_pMap->Crc() == Map.m_Crc;
-		};
-		char aMap[IO_MAX_PATH_LENGTH];
-		str_format(aMap, sizeof(aMap), "maps/%s.map", Map.m_aName);
-		if(!OpenMap(aMap))
+		void Run() override
 		{
-			if(!Map.m_Sha256)
+			auto pDelta = std::make_unique<CSnapshotDelta>();
+			auto pDelta7 = std::make_unique<CSnapshotDelta>();
+			const CNetObjHandler Handler;
+			const protocol7::CNetObjHandler Handler7;
+			for(int i = 1; i < NUM_NETOBJTYPES; ++i)
+				pDelta->SetStaticsize(i, Handler.GetObjSize(i));
+			for(int i = 1; i < protocol7::NUM_NETOBJTYPES; ++i)
+				pDelta7->SetStaticsize(i, Handler7.GetObjSize(i));
+			const auto StopPlayer = [](CDemoPlayer *pPlayer) {
+				if(pPlayer->IsPlaying())
+					pPlayer->Stop();
+				delete pPlayer;
+			};
+			const std::unique_ptr<CDemoPlayer, decltype(StopPlayer)> pPlayer(new CDemoPlayer(pDelta.get(), pDelta7.get(), false), StopPlayer);
+			if(pPlayer->Load(m_pStorage, m_Path.c_str(), m_StorageType) != 0)
 				return;
-			char aHash[SHA256_MAXSTRSIZE];
-			sha256_str(*Map.m_Sha256, aHash, sizeof(aHash));
-			str_format(aMap, sizeof(aMap), "downloadedmaps/%s_%s.map", Map.m_aName, aHash);
-			if(!OpenMap(aMap) && (Map.m_Size > 16 * 1024 * 1024 || !pPlayer->ExtractMap(m_pStorage) || !OpenMap(aMap)))
+			m_Sixup = pPlayer->IsSixup();
+			pPlayer->SetListener(this);
+			pPlayer->Play(false);
+			if(m_vCharacters.empty())
 				return;
+			const CMapInfo &Map = *pPlayer->GetMapInfo();
+			if(!str_valid_filename(Map.m_aName))
+				return;
+			const auto OpenMap = [&](const char *pPath) {
+				m_pMap->Unload();
+				return m_pMap->Load(Map.m_aName, m_pStorage, pPath, IStorage::TYPE_ALL) && m_pMap->Crc() == Map.m_Crc;
+			};
+			char aMap[IO_MAX_PATH_LENGTH];
+			str_format(aMap, sizeof(aMap), "maps/%s.map", Map.m_aName);
+			if(!OpenMap(aMap))
+			{
+				if(!Map.m_Sha256)
+					return;
+				char aHash[SHA256_MAXSTRSIZE];
+				sha256_str(*Map.m_Sha256, aHash, sizeof(aHash));
+				str_format(aMap, sizeof(aMap), "downloadedmaps/%s_%s.map", Map.m_aName, aHash);
+				if(!OpenMap(aMap) && (Map.m_Size > 16 * 1024 * 1024 || !pPlayer->ExtractMap(m_pStorage) || !OpenMap(aMap)))
+					return;
+			}
+			m_Layers.Init(m_pMap.get(), false, true);
+			m_MapReady = true;
 		}
-		m_Layers.Init(m_pMap.get(), false, true);
-		m_MapReady = true;
-	}
 
-public:
-	std::string m_Path;
-	std::unique_ptr<IMap> m_pMap = CreateMap();
-	CLayers m_Layers;
-	bool m_MapReady = false;
-	struct CCharacter
-	{
-		vec2 m_Position;
-		int m_Id;
-		int m_Angle;
-		int m_Emote;
+	public:
+		std::string m_Path;
+		std::unique_ptr<IMap> m_pMap = CreateMap();
+		CLayers m_Layers;
+		bool m_MapReady = false;
+		struct CCharacter
+		{
+			vec2 m_Position;
+			int m_Id;
+			int m_Angle;
+			int m_Emote;
+		};
+		struct CSkin
+		{
+			char m_aName[24] = "default";
+			bool m_Custom = false;
+			int m_Body = 0;
+			int m_Feet = 0;
+		};
+		std::vector<CCharacter> m_vCharacters;
+		std::array<CSkin, MAX_CLIENTS> m_aSkins;
+		int m_LocalId = -1;
+		bool Matches(const char *pPath, int Type) const { return m_StorageType == Type && m_Path == pPath; }
+		CDemoPreviewJob(IStorage *pStorage, const char *pPath, int StorageType) :
+			m_pStorage(pStorage), m_StorageType(StorageType), m_Path(pPath) {}
 	};
-	struct CSkin
+	class CDemoPreviewMap
 	{
-		char m_aName[24] = "default";
-		bool m_Custom = false;
-		int m_Body = 0;
-		int m_Feet = 0;
+		CMapImages m_Images;
+		CEnvelopeState m_Envelopes;
+		CMapRenderer m_Renderer;
+		std::shared_ptr<CDemoPreviewJob> m_pSource;
+		bool m_Loaded = false;
+
+	public:
+		bool Load(CGameClient *pGameClient, const std::shared_ptr<CDemoPreviewJob> &pSource)
+		{
+			if(m_pSource == pSource)
+				return m_Loaded;
+			if(!m_pSource)
+				m_Images.OnInterfacesInit(pGameClient);
+			m_Renderer.Clear();
+			m_pSource = pSource;
+			m_Loaded = pSource->m_MapReady;
+			if(!m_Loaded)
+				return false;
+			m_Images.LoadBackground(&pSource->m_Layers, pSource->m_pMap.get());
+			m_Envelopes = CEnvelopeState(pSource->m_pMap.get(), false);
+			m_Envelopes.OnInterfacesInit(pGameClient);
+			m_Renderer.OnInit(pGameClient->Graphics(), pGameClient->TextRender(), pGameClient->RenderMap());
+			m_Renderer.Load(RENDERTYPE_FULL_DESIGN, &pSource->m_Layers, &m_Images, &m_Envelopes, std::nullopt, false);
+			return true;
+		}
+
+		void Render(const CRenderLayerParams &Params)
+		{
+			m_Renderer.Render(Params);
+		}
 	};
-	std::vector<CCharacter> m_vCharacters;
-	std::array<CSkin, MAX_CLIENTS> m_aSkins;
-	int m_LocalId = -1;
-	bool Matches(const char *pPath, int Type) const { return m_StorageType == Type && m_Path == pPath; }
-	CDemoPreviewJob(IStorage *pStorage, const char *pPath, int StorageType) :
-		m_pStorage(pStorage), m_StorageType(StorageType), m_Path(pPath) {}
-};
-class CDemoPreviewMap
-{
-	CMapImages m_Images;
-	CEnvelopeState m_Envelopes;
-	CMapRenderer m_Renderer;
-	std::shared_ptr<CDemoPreviewJob> m_pSource;
-	bool m_Loaded = false;
-
-public:
-	bool Load(CGameClient *pGameClient, const std::shared_ptr<CDemoPreviewJob> &pSource)
-	{
-		if(m_pSource == pSource)
-			return m_Loaded;
-		if(!m_pSource)
-			m_Images.OnInterfacesInit(pGameClient);
-		m_Renderer.Clear();
-		m_pSource = pSource;
-		m_Loaded = pSource->m_MapReady;
-		if(!m_Loaded)
-			return false;
-		m_Images.LoadBackground(&pSource->m_Layers, pSource->m_pMap.get());
-		m_Envelopes = CEnvelopeState(pSource->m_pMap.get(), false);
-		m_Envelopes.OnInterfacesInit(pGameClient);
-		m_Renderer.OnInit(pGameClient->Graphics(), pGameClient->TextRender(), pGameClient->RenderMap());
-		m_Renderer.Load(RENDERTYPE_FULL_DESIGN, &pSource->m_Layers, &m_Images, &m_Envelopes, std::nullopt, false);
-		return true;
-	}
-
-	void Render(const CRenderLayerParams &Params)
-	{
-		m_Renderer.Render(Params);
-	}
-};
 
 } // namespace
 
@@ -1775,7 +1778,9 @@ void CMenus::RenderDemoBrowserDetails(CUIRect DetailsView)
 		str_timestamp_ex(Item.m_Date, aDate, sizeof(aDate), TimestampFormat::SPACE);
 		str_time(static_cast<int64_t>(Item.Length()) * 100, ETimeFormat::HOURS, aLength, sizeof(aLength));
 		const int Type = ReivDemoType(Item.m_aFilename, m_ReivDemoFilter);
-		const char *pType = Item.NumMarkers() > 0 ? Localize("Markers") : Type == 2 ? Localize("Auto demo") : Type == 3 ? Localize("Replays") : Localize("Manual demos");
+		const char *pType = Item.NumMarkers() > 0 ? Localize("Markers") : Type == 2 ? Localize("Auto demo") :
+									  Type == 3         ? Localize("Replays") :
+											      Localize("Manual demos");
 		const char *apKeys[] = {Localize("Map"), Localize("Type"), Localize("Length"), Localize("Date")};
 		const char *apValues[] = {Item.m_Info.m_aMapName, pType, aLength, aDate};
 		for(size_t i = 0; i < std::size(apKeys); ++i)
@@ -1940,43 +1945,42 @@ void CMenus::RenderDemoBrowserButtons(CUIRect ButtonsView, bool WasListboxItemAc
 
 	if(!g_Config.m_ClReivMenus)
 	{
-	CUIRect DemoSearch;
-	ButtonBarTop.VSplitLeft(ButtonBarBottom.h * 21.0f, &DemoSearch, &ButtonBarTop);
-	if(Ui()->DoEditBox_Search(&m_DemoSearchInput, &DemoSearch, 14.0f, !Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive()))
-	{
-		RefreshFilteredDemos();
-		DemolistOnUpdate(false);
-	}
-	// refresh button
-	{
-		CUIRect RefreshButton;
-		ButtonBarBottom.VSplitLeft(ButtonBarBottom.h * 3.0f, &RefreshButton, &ButtonBarBottom);
-		ButtonBarBottom.VSplitLeft(ButtonBarBottom.h / 2.0f, nullptr, &ButtonBarBottom);
-		SetIconMode(true);
-		static CButtonContainer s_RefreshButton;
-		if(DoButton_Menu(&s_RefreshButton, FontIcon::ARROW_ROTATE_RIGHT, 0, &RefreshButton) || Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))
+		CUIRect DemoSearch;
+		ButtonBarTop.VSplitLeft(ButtonBarBottom.h * 21.0f, &DemoSearch, &ButtonBarTop);
+		if(Ui()->DoEditBox_Search(&m_DemoSearchInput, &DemoSearch, 14.0f, !Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive()))
 		{
-			SetIconMode(false);
-			DemolistPopulate();
+			RefreshFilteredDemos();
 			DemolistOnUpdate(false);
 		}
-		SetIconMode(false);
-		Ui()->DoToolTip(&s_RefreshButton, &RefreshButton, Localize("Refresh the demo list"));
-	}
-
-	// fetch info checkbox
-	{
-		CUIRect FetchInfo;
-		ButtonBarBottom.VSplitLeft(ButtonBarBottom.h * 7.0f, &FetchInfo, &ButtonBarBottom);
-		ButtonBarBottom.VSplitLeft(ButtonBarBottom.h / 2.0f, nullptr, &ButtonBarBottom);
-		if(DoButton_CheckBox(&g_Config.m_BrDemoFetchInfo, Localize("Fetch Info"), g_Config.m_BrDemoFetchInfo, &FetchInfo))
+		// refresh button
 		{
-			g_Config.m_BrDemoFetchInfo ^= 1;
-			if(g_Config.m_BrDemoFetchInfo)
-				FetchAllHeaders();
+			CUIRect RefreshButton;
+			ButtonBarBottom.VSplitLeft(ButtonBarBottom.h * 3.0f, &RefreshButton, &ButtonBarBottom);
+			ButtonBarBottom.VSplitLeft(ButtonBarBottom.h / 2.0f, nullptr, &ButtonBarBottom);
+			SetIconMode(true);
+			static CButtonContainer s_RefreshButton;
+			if(DoButton_Menu(&s_RefreshButton, FontIcon::ARROW_ROTATE_RIGHT, 0, &RefreshButton) || Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))
+			{
+				SetIconMode(false);
+				DemolistPopulate();
+				DemolistOnUpdate(false);
+			}
+			SetIconMode(false);
+			Ui()->DoToolTip(&s_RefreshButton, &RefreshButton, Localize("Refresh the demo list"));
 		}
-	}
 
+		// fetch info checkbox
+		{
+			CUIRect FetchInfo;
+			ButtonBarBottom.VSplitLeft(ButtonBarBottom.h * 7.0f, &FetchInfo, &ButtonBarBottom);
+			ButtonBarBottom.VSplitLeft(ButtonBarBottom.h / 2.0f, nullptr, &ButtonBarBottom);
+			if(DoButton_CheckBox(&g_Config.m_BrDemoFetchInfo, Localize("Fetch Info"), g_Config.m_BrDemoFetchInfo, &FetchInfo))
+			{
+				g_Config.m_BrDemoFetchInfo ^= 1;
+				if(g_Config.m_BrDemoFetchInfo)
+					FetchAllHeaders();
+			}
+		}
 	}
 	else if(Input()->KeyPress(KEY_F5))
 	{

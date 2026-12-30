@@ -4,14 +4,6 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
 
-#include <string_view>
-#include <unordered_map>
-#include <unordered_set>
-
-#include <game/client/reiv_style.h>
-#include <game/client/reiv_bay.h>
-#include <game/client/ui_animation.h>
-
 #include <base/dbg.h>
 #include <base/log.h>
 #include <base/time.h>
@@ -30,9 +22,16 @@
 #include <game/client/animstate.h>
 #include <game/client/components/countryflags.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
 #include <game/client/ui.h>
+#include <game/client/ui_animation.h>
 #include <game/client/ui_listbox.h>
 #include <game/localization.h>
+
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 
 static SPopupMenuProperties BrowserModal()
 {
@@ -364,8 +363,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		if(Button(Ui(), Graphics(), &s_Filter, Filters, Localize("Filters"), ERole::Segment, "\uF1DE"))
 		{
 			const auto &Screen = *Ui()->Screen();
-			Ui()->DoPopupMenu(&s_FilterPopup, Screen.Center().x - 224, Screen.Center().y - 217, 448, 434, this,
-				[](void *pContext, CUIRect Area, bool) {
+			Ui()->DoPopupMenu(&s_FilterPopup, Screen.Center().x - 224, Screen.Center().y - 217, 448, 434, this, [](void *pContext, CUIRect Area, bool) {
 					auto *pMenus = static_cast<CMenus *>(pContext);
 					auto *pUi = pMenus->Ui();
 					auto *pGraphics = pMenus->Graphics();
@@ -381,8 +379,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 					pUi->DoLabel(&Title, Localize("Filters"), 19, TEXTALIGN_ML);
 					Area.HSplitTop(12, nullptr, &Area);
 					pMenus->RenderServerbrowserFilters(Area);
-					return Closed ? CUi::POPUP_CLOSE_CURRENT : CUi::POPUP_KEEP_OPEN;
-				}, BrowserModal());
+					return Closed ? CUi::POPUP_CLOSE_CURRENT : CUi::POPUP_KEEP_OPEN; }, BrowserModal());
 		}
 		auto &Filter = ServerBrowser()->CommunitiesFilter();
 		const auto &Communities = ServerBrowser()->Communities();
@@ -484,7 +481,12 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			ServerBrowser()->Refresh(SourceType);
 		const int BrowserCount = ServerBrowser()->NumSortedServers();
 		const auto &Profile = GameClient()->m_LocalProfile;
-		enum ECompletion { UNKNOWN, UNFINISHED, FINISHED };
+		enum ECompletion
+		{
+			UNKNOWN,
+			UNFINISHED,
+			FINISHED
+		};
 		static std::unordered_map<std::string, ECompletion> s_MapCompletion;
 		static std::string s_ProfileId;
 		static uint64_t s_FinishCount = 0;
@@ -596,8 +598,8 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		if(!s_FriendTarget.empty())
 		{
 			if(m_ReivServerView != 0 || std::any_of(s_vOrder.begin(), s_vOrder.end(), [&](int Index) {
-				return s_FriendTarget == ServerBrowser()->SortedGet(Index)->m_aAddress;
-			}))
+				   return s_FriendTarget == ServerBrowser()->SortedGet(Index)->m_aAddress;
+			   }))
 				s_FriendTarget.clear();
 			else
 				for(int i = 0; i < ServerBrowser()->NumServers(); ++i)
@@ -627,8 +629,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		const auto PlayersPopup = [&](NETADDR Address) {
 			s_PopupAddr = Address;
 			const vec2 Center = Ui()->Screen()->Center();
-			Ui()->DoPopupMenu(&s_PlayersPopup, Center.x - 245, Center.y - 208, 490, 416, this,
-				[](void *pContext, CUIRect Box, bool) {
+			Ui()->DoPopupMenu(&s_PlayersPopup, Center.x - 245, Center.y - 208, 490, 416, this, [](void *pContext, CUIRect Box, bool) {
 					auto *pMenus = static_cast<CMenus *>(pContext);
 					const auto *pEntry = pMenus->ServerBrowser()->Find(s_PopupAddr);
 					if(!pEntry)
@@ -655,8 +656,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 					pUi->DoLabel(&Subtitle, pEntry->m_Info.m_aName, 12, TEXTALIGN_ML, Props);
 					Box.HSplitTop(8, nullptr, &Box);
 					pMenus->RenderServerbrowserInfoScoreboard(Box, &pEntry->m_Info);
-					return Closed ? CUi::POPUP_CLOSE_CURRENT : CUi::POPUP_KEEP_OPEN;
-				}, BrowserModal());
+					return Closed ? CUi::POPUP_CLOSE_CURRENT : CUi::POPUP_KEEP_OPEN; }, BrowserModal());
 		};
 		static CButtonContainer s_aHeaders[5], s_Join, s_Players, s_Copy;
 		const auto Columns = [](CUIRect Line, CUIRect *pCols) {
@@ -682,7 +682,8 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			CUIRect Cell = aCols[i + 1];
 			if(Ui()->DoButtonLogic(&s_aHeaders[i], 0, &Cell, BUTTONFLAG_LEFT))
 			{
-				m_ReivServerSort = Sort == aSort[i] ? Sort + 1 : Sort == aSort[i] + 1 ? -1 : aSort[i];
+				m_ReivServerSort = Sort == aSort[i] ? Sort + 1 : Sort == aSort[i] + 1 ? -1 :
+													aSort[i];
 				s_List.Reset();
 			}
 			if(Sort >= 0 && Sort / 2 == aSort[i] / 2)
@@ -862,7 +863,9 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			FormatServerbrowserPing(aPing, p);
 			if(!p->m_LatencyIsEstimated)
 				str_format(aPing, sizeof(aPing), "%d ms", p->m_Latency);
-			Label(aCols[5], aPing, 11, p->m_LatencyIsEstimated ? ReivStyle::MUTED : p->m_Latency > 90 ? ColorRGBA(0xEBC889) : Accent, TEXTALIGN_MR);
+			Label(aCols[5], aPing, 11, p->m_LatencyIsEstimated ? ReivStyle::MUTED : p->m_Latency > 90 ? ColorRGBA(0xEBC889) :
+														    Accent,
+				TEXTALIGN_MR);
 			if(!Active)
 				continue;
 			Ui()->ClipEnable(&Detail);
@@ -917,7 +920,8 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			if(Ui()->DoButtonLogic(&s_Copy, 0, &Address, BUTTONFLAG_LEFT))
 				Input()->SetClipboardText(p->m_aAddress);
 			if(ShowCompletion)
-				Info(Status, Localize("Completion"), ReivCompletion(*p) == FINISHED || p->m_HasRank == CServerInfo::RANK_RANKED ? Localize("Finished") : p->m_HasRank == CServerInfo::RANK_UNRANKED ? Localize("Unfinished") : "—");
+				Info(Status, Localize("Completion"), ReivCompletion(*p) == FINISHED || p->m_HasRank == CServerInfo::RANK_RANKED ? Localize("Finished") : p->m_HasRank == CServerInfo::RANK_UNRANKED ? Localize("Unfinished") :
+																										      "—");
 			std::string Names;
 			for(const auto &F : s_vOnline)
 				if(F.m_Address == p->m_aAddress)
@@ -1377,8 +1381,7 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 			s_FocusAddress = true;
 			s_Address.Set(g_Config.m_UiServerAddress);
 			const CUIRect &Screen = *Ui()->Screen();
-			Ui()->DoPopupMenu(&s_DirectPopup, (Screen.w - 400.0f) / 2.0f, (Screen.h - 182.0f) / 2.0f, 400.0f, 182.0f, this,
-				[](void *pContext, CUIRect View, bool Active) -> CUi::EPopupMenuFunctionResult {
+			Ui()->DoPopupMenu(&s_DirectPopup, (Screen.w - 400.0f) / 2.0f, (Screen.h - 182.0f) / 2.0f, 400.0f, 182.0f, this, [](void *pContext, CUIRect View, bool Active) -> CUi::EPopupMenuFunctionResult {
 					auto *pMenus = static_cast<CMenus *>(pContext);
 					static CButtonContainer s_Close, s_Connect;
 					auto *pUi = pMenus->Ui();
@@ -1432,8 +1435,7 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 						pMenus->Connect(str_utf8_skip_whitespaces(s_Address.GetString()));
 						return CUi::POPUP_CLOSE_CURRENT_AND_DESCENDANTS;
 					}
-					return CUi::POPUP_KEEP_OPEN;
-				}, BrowserModal());
+					return CUi::POPUP_KEEP_OPEN; }, BrowserModal());
 		}
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 		Refresh.Draw(ReivStyle::TEXT.WithAlpha(0.06f + 0.08f * Ui()->ButtonHover(&s_Refresh)), IGraphics::CORNER_ALL, ReivStyle::Bay::Small);
@@ -2064,11 +2066,11 @@ void CMenus::RenderServerbrowserDDNetFilter(CUIRect View,
 
 namespace
 {
-constexpr float COMMUNITY_TITLE_HEIGHT = 19.0f;
-constexpr float COMMUNITY_ITEM_HEIGHT = 13.0f;
-constexpr float COMMUNITY_ITEM_SPACING = 2.0f;
-constexpr float COMMUNITY_ROW_HEIGHT = COMMUNITY_ITEM_HEIGHT + 2.0f * COMMUNITY_ITEM_SPACING;
-constexpr int COMMUNITY_VISIBLE_ROWS = 4;
+	constexpr float COMMUNITY_TITLE_HEIGHT = 19.0f;
+	constexpr float COMMUNITY_ITEM_HEIGHT = 13.0f;
+	constexpr float COMMUNITY_ITEM_SPACING = 2.0f;
+	constexpr float COMMUNITY_ROW_HEIGHT = COMMUNITY_ITEM_HEIGHT + 2.0f * COMMUNITY_ITEM_SPACING;
+	constexpr int COMMUNITY_VISIBLE_ROWS = 4;
 }
 
 void CMenus::RenderServerbrowserCommunitiesFilter(CUIRect View)
@@ -2079,7 +2081,6 @@ void CMenus::RenderServerbrowserCommunitiesFilter(CUIRect View)
 	{
 		Tab.VMargin(4.0f, &Tab);
 		Ui()->DoLabel(&Tab, Localize("Communities"), 10.0f, TEXTALIGN_ML);
-
 	}
 	else
 	{
@@ -2580,10 +2581,10 @@ void CMenus::RenderServerbrowserInfoScoreboard(CUIRect View, const CServerInfo *
 		NameCursor.m_Flags |= TEXTFLAG_STOP_AT_END;
 		NameCursor.m_LineWidth = Name.w;
 		char aPlayerName[80];
-	str_format(aPlayerName, sizeof(aPlayerName), "%s%s%s", CurrentClient.m_aName,
-		CurrentClient.m_FriendState == IFriends::FRIEND_PLAYER ? " ♥" : "",
-		CurrentClient.m_Player ? "" : " · S");
-	const char *pName = aPlayerName;
+		str_format(aPlayerName, sizeof(aPlayerName), "%s%s%s", CurrentClient.m_aName,
+			CurrentClient.m_FriendState == IFriends::FRIEND_PLAYER ? " ♥" : "",
+			CurrentClient.m_Player ? "" : " · S");
+		const char *pName = aPlayerName;
 		bool Printed = false;
 		if(g_Config.m_BrFilterString[0])
 			Printed = PrintHighlighted(pName, [&](const char *pFilteredStr, const int FilterLen) {

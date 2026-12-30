@@ -9,9 +9,9 @@
 #include <game/client/components/menus.h>
 #include <game/client/render.h>
 
+#include <ctime>
 #include <memory>
 #include <string>
-#include <ctime>
 #include <unordered_map>
 #include <vector>
 

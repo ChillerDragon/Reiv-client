@@ -3,13 +3,12 @@
 #ifndef GAME_CLIENT_COMPONENTS_SCOREBOARD_H
 #define GAME_CLIENT_COMPONENTS_SCOREBOARD_H
 
-#include <game/client/ui_animation.h>
-
 #include <engine/console.h>
 #include <engine/graphics.h>
 
 #include <game/client/component.h>
 #include <game/client/ui.h>
+#include <game/client/ui_animation.h>
 #include <game/client/ui_rect.h>
 
 #include <string>

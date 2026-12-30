@@ -3,8 +3,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 
-#include <game/client/reiv_style.h>
-#include <game/client/reiv_war.h>
 #include "gameclient.h"
 
 #include "components/background.h"
@@ -47,8 +45,8 @@
 #include "race.h"
 #include "render.h"
 
-#include <base/fs.h>
 #include <base/dbg.h>
+#include <base/fs.h>
 #include <base/io.h>
 #include <base/log.h>
 #include <base/math.h>
@@ -83,6 +81,8 @@
 #include <generated/protocolglue.h>
 
 #include <game/client/projectile_data.h>
+#include <game/client/reiv_style.h>
+#include <game/client/reiv_war.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
 #include <game/teamscore.h>
@@ -304,14 +304,14 @@ void CGameClient::ForceUpdateConsoleRemoteCompletionSuggestions()
 
 namespace
 {
-// The 0.6 client marker is carried in unused high bytes, as with other CCIDs.
-constexpr unsigned REIV_BODY_MARKER = 0x52u;
-constexpr unsigned REIV_FEET_MARKER = 0x49u;
+	// The 0.6 client marker is carried in unused high bytes, as with other CCIDs.
+	constexpr unsigned REIV_BODY_MARKER = 0x52u;
+	constexpr unsigned REIV_FEET_MARKER = 0x49u;
 
-int ReivClientColor(unsigned Color, unsigned Marker)
-{
-	return static_cast<int>((Color & 0xffffffu) | (Marker << 24));
-}
+	int ReivClientColor(unsigned Color, unsigned Marker)
+	{
+		return static_cast<int>((Color & 0xffffffu) | (Marker << 24));
+	}
 }
 
 const char *CGameClient::DetectedClient(int ClientId) const
@@ -388,8 +388,8 @@ const CReivSync::SServerPeer *CGameClient::ReivServerPeer(int ClientId) const
 	if(!pFound)
 		return nullptr;
 	if(std::count_if(std::begin(m_aClients), std::end(m_aClients), [pName](const auto &Player) {
-		return Player.m_Active && str_comp(Player.m_aName, pName) == 0;
-	}) != 1)
+		   return Player.m_Active && str_comp(Player.m_aName, pName) == 0;
+	   }) != 1)
 		return nullptr;
 	return pFound;
 }
@@ -460,7 +460,8 @@ bool CGameClient::RenderReivBadge(vec2 Position, float Size, float Alpha, bool U
 	static constexpr const char *apPaths[] = {
 		"client-badges/Reiv-icon-128.png", "client-badges/Reiv-icon.png", "client-badges/Reiv-icon-fake.png"};
 	const float Pixels = Size * Graphics()->ScreenHeight() / Graphics()->GetScreen().Size().y;
-	const int Index = Unverified ? 2 : Pixels <= 128.0f ? 0 : 1;
+	const int Index = Unverified ? 2 : Pixels <= 128.0f ? 0 :
+							      1;
 	if(!s_aLoaded[Index])
 	{
 		s_aLoaded[Index] = true;
@@ -739,9 +740,9 @@ void CGameClient::OnUpdate()
 	const int LocalId = m_Snap.m_LocalClientId;
 	const auto &Control = m_Controls.m_aInputData[g_Config.m_ClDummy];
 	const bool CanEarnPetExperience = pServerName && LocalId >= 0 && LocalId < MAX_CLIENTS &&
-		m_Snap.m_pLocalCharacter && !m_aClients[LocalId].m_Afk && !m_aClients[LocalId].m_Paused &&
-		!m_aClients[LocalId].m_Spec && !IsWorldPaused() && !m_Menus.IsActive() && !m_Chat.IsActive() &&
-		!m_GameConsole.IsActive() && !Client()->ConnectionProblems();
+					  m_Snap.m_pLocalCharacter && !m_aClients[LocalId].m_Afk && !m_aClients[LocalId].m_Paused &&
+					  !m_aClients[LocalId].m_Spec && !IsWorldPaused() && !m_Menus.IsActive() && !m_Chat.IsActive() &&
+					  !m_GameConsole.IsActive() && !Client()->ConnectionProblems();
 	if(CanEarnPetExperience && (Control.m_Direction || Control.m_Jump || Control.m_Hook || (Control.m_Fire & 1)))
 		m_LastPetActivity = time_get();
 	if(!pServerName)
@@ -958,7 +959,7 @@ void CGameClient::RenderBindWheelPreview(int Wheel, const CUIRect &Bounds)
 bool CGameClient::CanUseWeaponWheel() const
 {
 	return Client()->State() == IClient::STATE_ONLINE && m_Snap.m_pLocalCharacter && !m_Snap.m_SpecInfo.m_Active &&
-		!IsWorldPaused() && !m_Emoticon.IsActive() && !CLineInput::GetActiveInput();
+	       !IsWorldPaused() && !m_Emoticon.IsActive() && !CLineInput::GetActiveInput();
 }
 
 bool CGameClient::WeaponWheelAvailable(int Weapon) const
@@ -1025,8 +1026,9 @@ void CGameClient::RenderQuickWheel()
 	const float Scale = (0.82f + 0.18f * Reveal) * UserScale;
 	const float Margin = 194.0f * UserScale;
 	const vec2 Center = WeaponWheel ? vec2(
-		mix(Screen.x + Margin, Screen.x + Screen.w - Margin, g_Config.m_ClWeaponWheelX / 100.0f),
-		mix(Screen.y + Margin, Screen.y + Screen.h - Margin, g_Config.m_ClWeaponWheelY / 100.0f)) : Screen.Center();
+						  mix(Screen.x + Margin, Screen.x + Screen.w - Margin, g_Config.m_ClWeaponWheelX / 100.0f),
+						  mix(Screen.y + Margin, Screen.y + Screen.h - Margin, g_Config.m_ClWeaponWheelY / 100.0f)) :
+					  Screen.Center();
 	const float Blend = 1.0f - std::exp(-18.0f * Frame);
 	const bool BindWheel = m_QuickWheelType == EQuickWheel::BINDS;
 	const int Count = QuickWheelCount();
@@ -1130,7 +1132,7 @@ void CGameClient::OnInput(const IInput::CEvent &Event)
 		(CBinds::GetModifierMask(Input()) & ~CBinds::GetModifierMaskOfKey(Event.m_Key)) == g_Config.m_ClReivFocusMods)
 		g_Config.m_ClReivFocus ^= 1;
 	const bool CanUseWheel = Client()->State() == IClient::STATE_ONLINE && Kernel()->RequestInterface<IEngineGraphics>()->WindowActive() && !m_Menus.IsActive() &&
-		!m_Chat.IsActive() && !m_GameConsole.IsActive() && !m_KeyBinder.IsActive() && !CLineInput::GetActiveInput();
+				 !m_Chat.IsActive() && !m_GameConsole.IsActive() && !m_KeyBinder.IsActive() && !CLineInput::GetActiveInput();
 	int WheelWeapon = -1;
 	if(m_QuickWheelKey && (m_QuickWheelType == EQuickWheel::WEAPON || m_QuickWheelType == EQuickWheel::BINDS) &&
 		(Event.m_Flags & IInput::FLAG_PRESS) && (Event.m_Key == m_QuickWheelKey || Event.m_Key == KEY_ESCAPE))
@@ -1182,7 +1184,8 @@ void CGameClient::OnInput(const IInput::CEvent &Event)
 		if(PetWheel || QuickWheel || WeaponWheel || BindWheel >= 0)
 		{
 			m_QuickWheelType = PetWheel ? EQuickWheel::PET : QuickWheel ? EQuickWheel::MESSAGES :
-				WeaponWheel ? EQuickWheel::WEAPON : EQuickWheel::BINDS;
+								 WeaponWheel        ? EQuickWheel::WEAPON :
+										      EQuickWheel::BINDS;
 			if(m_QuickWheelType == EQuickWheel::BINDS)
 				m_ActiveBindWheel = BindWheel;
 			m_WeaponWheelConnection = g_Config.m_ClDummy;
@@ -1334,8 +1337,10 @@ CLocalProfile::ESpike CGameClient::ProfileFngSpikeAt(vec2 Position, vec2 Velocit
 	// FNG2 checks these locations in order and reports the first contact.
 	constexpr float SampleRadius = 28.0f / 3.0f;
 	const vec2 aSamples[] = {
-		{SampleRadius, -SampleRadius}, {SampleRadius, SampleRadius},
-		{-SampleRadius, -SampleRadius}, {-SampleRadius, SampleRadius},
+		{SampleRadius, -SampleRadius},
+		{SampleRadius, SampleRadius},
+		{-SampleRadius, -SampleRadius},
+		{-SampleRadius, SampleRadius},
 	};
 	for(int Tick = 0, Steps = Velocity == vec2(0, 0) ? 0 : 6; Tick <= Steps; ++Tick)
 	{
@@ -2069,7 +2074,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 		const bool Fng = m_GameInfo.m_PredictFNG || str_find_nocase(Client()->ServerInfo().m_aGameType, "fng");
 		const bool LaserHit = Fng && pMsg->m_Weapon == WEAPON_LASER;
 		const bool SameTeam = ValidKill && IsTeamPlay() && m_Snap.m_apPlayerInfos[pMsg->m_Killer] && m_Snap.m_apPlayerInfos[pMsg->m_Victim] &&
-			m_Snap.m_apPlayerInfos[pMsg->m_Killer]->m_Team == m_Snap.m_apPlayerInfos[pMsg->m_Victim]->m_Team;
+				      m_Snap.m_apPlayerInfos[pMsg->m_Killer]->m_Team == m_Snap.m_apPlayerInfos[pMsg->m_Victim]->m_Team;
 		const bool LocalKill = ValidKill && !SameTeam && Owned(pMsg->m_Killer) && !Owned(pMsg->m_Victim);
 		const bool LocalVictim = Owned(pMsg->m_Victim);
 		if(Client()->State() == IClient::STATE_ONLINE && pMsg->m_Victim >= 0 && pMsg->m_Victim < MAX_CLIENTS)
@@ -2089,7 +2094,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 				}
 			}
 			else if((!Victim.m_LastDeathAt || Victim.m_SnapshotTick > Victim.m_LastDeathTick ||
-				(Now - Victim.m_SampledAt > time_freq() / 2 && Now - Victim.m_LastDeathAt > time_freq())) &&
+					(Now - Victim.m_SampledAt > time_freq() / 2 && Now - Victim.m_LastDeathAt > time_freq())) &&
 				(!Victim.m_LastDeathAt || Now - Victim.m_LastDeathAt > time_freq() / 5))
 			{
 				const bool OpponentDeath = ValidKill && !SameTeam && LocalVictim && !Owned(pMsg->m_Killer);
@@ -2123,7 +2128,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 						if(LocalId == pMsg->m_Victim && pMsg->m_Weapon != WEAPON_GAME)
 						{
 							const bool Suicide = pMsg->m_Weapon == WEAPON_SELF ||
-								(pMsg->m_Weapon >= 0 && pMsg->m_Killer == pMsg->m_Victim);
+									     (pMsg->m_Weapon >= 0 && pMsg->m_Killer == pMsg->m_Victim);
 							m_Hud.RecordCombatCounter(Connection, false, Suicide);
 							const int Opponent = ValidKill && !Owned(pMsg->m_Killer) ? pMsg->m_Killer : -1;
 							float Distance = -1.0f;
@@ -2203,7 +2208,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 					continue;
 				auto &Victim = m_aProfileVictims[Id];
 				if(Victim.m_LastDeathAt && (Victim.m_SnapshotTick <= Victim.m_LastDeathTick ||
-					Now - Victim.m_LastDeathAt <= time_freq() / 5))
+								   Now - Victim.m_LastDeathAt <= time_freq() / 5))
 					continue;
 				Victim.m_LastDeathTick = Victim.m_SnapshotTick;
 				Victim.m_LastDeathAt = Now;
@@ -3239,7 +3244,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 				const auto &Player = m_aClients[Id];
 				if((Victim.m_LastPlayerInfoAt && Now - Victim.m_LastPlayerInfoAt > time_freq() * 2) ||
 					(Victim.m_aSessionName[0] && (str_comp(Victim.m_aSessionName, Player.m_aName) != 0 ||
-						str_comp(Victim.m_aSessionClan, Player.m_aClan) != 0)))
+									     str_comp(Victim.m_aSessionClan, Player.m_aClan) != 0)))
 					Victim = SProfileVictim{};
 				str_copy(Victim.m_aSessionName, Player.m_aName);
 				str_copy(Victim.m_aSessionClan, Player.m_aClan);
@@ -3255,7 +3260,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 			Victim.m_SnapshotTick = Tick;
 			Victim.m_SampledAt = Now;
 			Victim.m_Frozen = Character.m_HasExtendedData &&
-				(Character.m_ExtendedData.m_FreezeEnd == -1 || Character.m_ExtendedData.m_FreezeEnd > Tick);
+					  (Character.m_ExtendedData.m_FreezeEnd == -1 || Character.m_ExtendedData.m_FreezeEnd > Tick);
 			const bool Own = Id == m_Snap.m_LocalClientId || Id == m_aLocalIds[0] || Id == m_aLocalIds[1];
 			const int Hooked = Character.m_Cur.m_HookedPlayer;
 			if(Fng && Own && Hooked >= 0 && Hooked < MAX_CLIENTS && Hooked != Id)
@@ -3658,11 +3663,11 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 			Player.m_Paused || Player.m_LiveFrozen || Player.m_DeepFrozen || Player.m_FreezeEnd > ActivityTick)
 			Player.m_LastObservedActivity = 0;
 		else if(!Player.m_LastObservedActivity || (!DummySwapped &&
-			(Cur.m_X != Prev.m_X || Cur.m_Y != Prev.m_Y || Cur.m_Angle != Prev.m_Angle ||
-				Cur.m_Direction || Cur.m_Jumped != Prev.m_Jumped || Cur.m_HookState != Prev.m_HookState ||
-				Cur.m_HookedPlayer != Prev.m_HookedPlayer ||
-				Cur.m_Weapon != Prev.m_Weapon || Cur.m_AttackTick != Prev.m_AttackTick ||
-				Cur.m_PlayerFlags != Prev.m_PlayerFlags)))
+								  (Cur.m_X != Prev.m_X || Cur.m_Y != Prev.m_Y || Cur.m_Angle != Prev.m_Angle ||
+									  Cur.m_Direction || Cur.m_Jumped != Prev.m_Jumped || Cur.m_HookState != Prev.m_HookState ||
+									  Cur.m_HookedPlayer != Prev.m_HookedPlayer ||
+									  Cur.m_Weapon != Prev.m_Weapon || Cur.m_AttackTick != Prev.m_AttackTick ||
+									  Cur.m_PlayerFlags != Prev.m_PlayerFlags)))
 			Player.m_LastObservedActivity = ActivityNow;
 	}
 
@@ -5266,7 +5271,8 @@ float CGameClient::AfkIndicator(int ClientId, char *pLabel, int Size) const
 	if(!Player.m_Active || !pInfo || (g_Config.m_ClAfkHideSpectators && pInfo->m_Team == TEAM_SPECTATORS))
 		return 0.0f;
 	const bool Self = ClientId == m_aLocalIds[0] || ClientId == m_aLocalIds[1];
-	if(Self ? g_Config.m_ClAfkHideSelf : Player.m_Friend ? g_Config.m_ClAfkHideFriends : g_Config.m_ClAfkHideOthers)
+	if(Self ? g_Config.m_ClAfkHideSelf : Player.m_Friend ? g_Config.m_ClAfkHideFriends :
+							       g_Config.m_ClAfkHideOthers)
 		return 0.0f;
 	const int64_t Since = Player.m_HasServerAfk ? Player.m_ServerAfkSince : Player.m_LastObservedActivity;
 	if(!Since)

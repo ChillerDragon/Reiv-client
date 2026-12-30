@@ -2,6 +2,7 @@
 #include "pet.h"
 
 #include <base/time.h>
+
 #include <engine/client.h>
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
@@ -9,26 +10,27 @@
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/reiv_style.h>
-#include <game/localization.h>
 #include <game/collision.h>
+#include <game/localization.h>
 
 #include <cmath>
 #include <limits>
 
 namespace
 {
-constexpr float PET_ACTION_CROSSFADE = 0.25f;
+	constexpr float PET_ACTION_CROSSFADE = 0.25f;
 
-float PetActionSeconds(int Action)
-{
-	return Action == CPet::ACTION_DANCE ? 10.0f : Action == CPet::ACTION_CHEER ? 2.7f : 1.8f;
-}
+	float PetActionSeconds(int Action)
+	{
+		return Action == CPet::ACTION_DANCE ? 10.0f : Action == CPet::ACTION_CHEER ? 2.7f :
+											     1.8f;
+	}
 
-float PetActionBlend(float Seconds)
-{
-	const float T = std::clamp(Seconds / PET_ACTION_CROSSFADE, 0.0f, 1.0f);
-	return T * T * (3.0f - 2.0f * T);
-}
+	float PetActionBlend(float Seconds)
+	{
+		const float T = std::clamp(Seconds / PET_ACTION_CROSSFADE, 0.0f, 1.0f);
+		return T * T * (3.0f - 2.0f * T);
+	}
 }
 
 const char *CPet::ActionName(int Action)
@@ -55,9 +57,9 @@ bool CPet::CanPlayAction() const
 {
 	const int Id = GameClient()->m_aLocalIds[g_Config.m_ClDummy];
 	return Client()->State() == IClient::STATE_ONLINE && g_Config.m_ClReivPetShow &&
-		!(g_Config.m_ClReivFocus && g_Config.m_ClReivFocusPet) &&
-		Id >= 0 && GameClient()->m_Snap.m_aCharacters[Id].m_Active &&
-		GameClient()->m_aClients[Id].m_Team != TEAM_SPECTATORS;
+	       !(g_Config.m_ClReivFocus && g_Config.m_ClReivFocusPet) &&
+	       Id >= 0 && GameClient()->m_Snap.m_aCharacters[Id].m_Active &&
+	       GameClient()->m_aClients[Id].m_Team != TEAM_SPECTATORS;
 }
 
 int CPet::ActionRequiredLevel(int Action)
@@ -103,8 +105,8 @@ static bool PetFree(const CCollision *pCollision, vec2 Position)
 {
 	constexpr float Clearance = 8.0f;
 	return !pCollision->CheckPoint(Position) &&
-		!pCollision->CheckPoint(Position + vec2(Clearance, 0)) && !pCollision->CheckPoint(Position - vec2(Clearance, 0)) &&
-		!pCollision->CheckPoint(Position + vec2(0, Clearance)) && !pCollision->CheckPoint(Position - vec2(0, Clearance));
+	       !pCollision->CheckPoint(Position + vec2(Clearance, 0)) && !pCollision->CheckPoint(Position - vec2(Clearance, 0)) &&
+	       !pCollision->CheckPoint(Position + vec2(0, Clearance)) && !pCollision->CheckPoint(Position - vec2(0, Clearance));
 }
 
 static bool PetPathFree(const CCollision *pCollision, vec2 From, vec2 To, float Clearance = 8.0f)
@@ -257,7 +259,7 @@ static vec2 PetRouteStep(const CCollision *pCollision, vec2 Position, vec2 Goal,
 				if(aParent[Next] != -2 || !Open(NextX, NextY))
 					continue;
 				if(At == Start && !Recenter ? !PetPathFree(pCollision, Position, Center(NextX, NextY)) :
-					(Direction >= 4 && (!Open(NextX, Y) || !Open(X, NextY))))
+							      (Direction >= 4 && (!Open(NextX, Y) || !Open(X, NextY))))
 					continue;
 				aParent[Next] = At;
 				aQueue[Tail++] = Next;
@@ -382,8 +384,8 @@ void CPet::OnRender()
 	RenderOtherPets();
 	const int CurrentId = GameClient()->m_aLocalIds[g_Config.m_ClDummy];
 	const bool SpectatingWithoutTee = GameClient()->m_Snap.m_SpecInfo.m_Active &&
-		(CurrentId < 0 || GameClient()->m_aClients[CurrentId].m_Team == TEAM_SPECTATORS ||
-			!GameClient()->m_Snap.m_aCharacters[CurrentId].m_Active);
+					  (CurrentId < 0 || GameClient()->m_aClients[CurrentId].m_Team == TEAM_SPECTATORS ||
+						  !GameClient()->m_Snap.m_aCharacters[CurrentId].m_Active);
 	if((State != IClient::STATE_ONLINE && State != IClient::STATE_DEMOPLAYBACK) ||
 		SpectatingWithoutTee || !g_Config.m_ClReivPetShow ||
 		(g_Config.m_ClReivFocus && g_Config.m_ClReivFocusPet))
@@ -617,9 +619,11 @@ void CPet::OnRender()
 	Tee.ApplyColors(g_Config.m_ClReivPetCustomColor, g_Config.m_ClReivPetBodyColor, g_Config.m_ClReivPetFeetColor);
 	Tee.m_Size = 64.0f * Scale;
 	Tee.m_GotAirJump = m_Velocity.y > -10.0f;
-	int Emote = !Visible ? EMOTE_PAIN : Cheer < 1.0f ? EMOTE_HAPPY :
-		Startle < 1.0f || Frozen ? EMOTE_SURPRISE : Sleeping ? EMOTE_BLINK :
-		Greeting ? EMOTE_HAPPY : EMOTE_NORMAL;
+	int Emote = !Visible ? EMOTE_PAIN : Cheer < 1.0f     ? EMOTE_HAPPY :
+				    Startle < 1.0f || Frozen ? EMOTE_SURPRISE :
+				    Sleeping                 ? EMOTE_BLINK :
+				    Greeting                 ? EMOTE_HAPPY :
+							       EMOTE_NORMAL;
 	vec2 DrawPosition = m_Position + m_DrawOffset;
 	vec2 DrawEyes = m_Eyes;
 	const float Alpha = m_Alpha * g_Config.m_ClReivPetAlpha / 100.0f;
@@ -706,7 +710,9 @@ void CPet::RenderOtherPets()
 				const int Start = PlaybackTick(pPeer->m_PetActionTick, PetActionSeconds(pPeer->m_PetAction));
 				// An in-progress trick should not jump forward when it arrives in a presence update.
 				Other.m_ActionPlaybackTick = Start && Other.m_PreviousActionTick &&
-					Tick - Other.m_PreviousActionTick < PetActionSeconds(Other.m_PreviousAction) * TickSpeed ? Tick : Start;
+									     Tick - Other.m_PreviousActionTick < PetActionSeconds(Other.m_PreviousAction) * TickSpeed ?
+								     Tick :
+								     Start;
 				Other.m_ActionChangedTick = Tick;
 			}
 			if(Other.m_Peer.m_PetFinishTick != pPeer->m_PetFinishTick)
@@ -738,7 +744,7 @@ void CPet::RenderOtherPets()
 	const auto Screen = Graphics()->GetScreen();
 	const auto NearCamera = [&](vec2 Pos) {
 		return Pos.x >= Screen.m_TopLeft.x - 320.0f && Pos.x <= Screen.m_BottomRight.x + 320.0f &&
-			Pos.y >= Screen.m_TopLeft.y - 320.0f && Pos.y <= Screen.m_BottomRight.y + 320.0f;
+		       Pos.y >= Screen.m_TopLeft.y - 320.0f && Pos.y <= Screen.m_BottomRight.y + 320.0f;
 	};
 	for(int Offset = 0; Offset < MAX_CLIENTS; ++Offset)
 	{
@@ -756,7 +762,8 @@ void CPet::RenderOtherPets()
 		const int StartleTick = std::max(GunAttackTick, Other.m_StartleTick);
 		const auto Phase = [&](int EventTick, float Duration) {
 			return EventTick > 0 && EventTick <= Tick ?
-				std::min(1.0f, (static_cast<int64_t>(Tick) - EventTick + Client()->IntraGameTick(Dummy)) / (Duration * TickSpeed)) : 1.0f;
+				       std::min(1.0f, (static_cast<int64_t>(Tick) - EventTick + Client()->IntraGameTick(Dummy)) / (Duration * TickSpeed)) :
+				       1.0f;
 		};
 		const float Startle = Phase(StartleTick, 0.4f);
 		const float Cheer = Phase(Other.m_FinishPlaybackTick, 1.4f);
@@ -831,8 +838,10 @@ void CPet::RenderOtherPets()
 			At.y + Margin < Screen.m_TopLeft.y || At.y - Margin > Screen.m_BottomRight.y)
 			continue;
 		vec2 Eyes = LookAt(Owner.m_RenderPos - At);
-		int Emote = !Alive ? EMOTE_PAIN : Cheer < 1.0f ? EMOTE_HAPPY :
-			Startle < 1.0f || Frozen ? EMOTE_SURPRISE : Sleeping ? EMOTE_BLINK : EMOTE_NORMAL;
+		int Emote = !Alive ? EMOTE_PAIN : Cheer < 1.0f     ? EMOTE_HAPPY :
+					  Startle < 1.0f || Frozen ? EMOTE_SURPRISE :
+					  Sleeping                 ? EMOTE_BLINK :
+								     EMOTE_NORMAL;
 		const vec2 *pCompanion = nullptr;
 		if(Other.m_Companion >= 0 && m_aRemotePets[Other.m_Companion].m_HavePosition)
 			pCompanion = &m_aRemotePets[Other.m_Companion].m_Position;

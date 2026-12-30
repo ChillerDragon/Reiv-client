@@ -1,16 +1,16 @@
-#include <cstdlib>
-
-#include <engine/config.h>
 #include "menus.h"
 
 #include <base/io.h>
 #include <base/secure.h>
 #include <base/time.h>
+
 #include <engine/client.h>
+#include <engine/config.h>
 #include <engine/external/json-parser/json.h>
 #include <engine/http.h>
 #include <engine/shared/jsonwriter.h>
 #include <engine/storage.h>
+
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/reiv_bay.h>
@@ -21,365 +21,374 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <ctime>
 #include <string_view>
 
 namespace
 {
-struct SEmojiEntry
-{
-	const char *m_pEmoji;
-	const char *m_pName;
-	int m_Category; // 0: Smileys, 1: Gestures & Hearts, 2: People & Reactions, 3: Celebration & Symbols
-	int m_Index;
-};
-
-constexpr SEmojiEntry aEmojiCatalog[] = {
-#include "reiv_emoji_catalog.inc"
-};
-
-constexpr int EMOJI_PAGE_SIDE = 16;
-constexpr int EMOJI_PAGE_SIZE = EMOJI_PAGE_SIDE * EMOJI_PAGE_SIDE;
-constexpr int EMOJI_PAGE_COUNT = (std::size(aEmojiCatalog) + EMOJI_PAGE_SIZE - 1) / EMOJI_PAGE_SIZE;
-
-int EmojiIndex(std::string_view Emoji)
-{
-	static const auto s_EmojiIndices = [] {
-		std::unordered_map<std::string_view, int> Indices;
-		Indices.reserve(std::size(aEmojiCatalog));
-		for(const auto &Entry : aEmojiCatalog)
-			Indices.emplace(Entry.m_pEmoji, Entry.m_Index);
-		return Indices;
-	}();
-	const auto It = s_EmojiIndices.find(Emoji);
-	return It != s_EmojiIndices.end() ? It->second : -1;
-}
-
-bool EmojiMatches(const SEmojiEntry &Entry, const char *pQuery)
-{
-	if(!*pQuery || str_utf8_find_nocase(Entry.m_pName, pQuery) || str_find(Entry.m_pEmoji, pQuery))
-		return true;
-	static constexpr const char *aAliases[][2] = {
-		{"\u0441\u043e\u0431\u0430\u043a", "dog puppy"},
-		{"\u043a\u043e\u0448", "cat kitten"},
-		{"\u043a\u043e\u0442", "cat kitten"},
-		{"\u0441\u0435\u0440\u0434", "heart"},
-		{"\u043b\u044e\u0431", "heart love kiss"},
-		{"\u0441\u043c\u0435\u0445", "laugh joy"},
-		{"\u0441\u043c\u0435", "laugh joy smile"},
-		{"\u0443\u043b\u044b\u0431", "smile grin"},
-		{"\u0440\u0430\u0434", "happy joy grin"},
-		{"\u0433\u0440\u0443\u0441\u0442", "sad frown"},
-		{"\u043f\u043b\u0430\u0447", "cry sob tears"},
-		{"\u0441\u043b\u0435\u0437", "cry tears"},
-		{"\u0437\u043b", "angry rage"},
-		{"\u043e\u0433\u043e\u043d", "fire flame"},
-		{"\u043e\u0433\u043d\u044f", "fire flame"},
-		{"\u043f\u043e\u0436\u0430\u0440", "fire"},
-		{"\u0433\u043e\u043b\u043e\u0432", "face head"},
-		{"\u043f\u0430\u043b\u0435\u0446", "thumb finger"},
-		{"\u043b\u0430\u0439\u043a", "thumb up"},
-		{"\u0440\u0443\u043a", "hand hands"},
-		{"\u043f\u0440\u0438\u0432\u0435\u0442", "wave hi"},
-		{"\u043f\u043e\u043a\u0430", "wave goodbye"},
-		{"\u043c\u0430\u0448\u0438\u043d", "car automobile"},
-		{"\u0430\u0432\u0442\u043e", "car automobile"},
-		{"\u0432\u0435\u043b\u043e\u0441\u0438\u043f\u0435\u0434", "bike bicycle"},
-		{"\u0441\u0430\u043c\u043e\u043b\u0435\u0442", "airplane plane"},
-		{"\u043f\u043e\u0435\u0437\u0434", "train"},
-		{"\u043a\u043e\u0440\u0430\u0431", "ship boat"},
-		{"\u0440\u0430\u043a\u0435\u0442", "rocket"},
-		{"\u0437\u0432\u0435\u0437\u0434", "star sparkle"},
-		{"\u0441\u043e\u043b\u043d", "sun"},
-		{"\u043b\u0443\u043d", "moon"},
-		{"\u0441\u043d\u0435\u0433", "snow snowflake"},
-		{"\u0434\u043e\u0436\u0434", "rain"},
-		{"\u043c\u043e\u043b\u043d\u0438", "lightning thunder"},
-		{"\u0432\u043e\u0434\u0430", "water droplet"},
-		{"\u0446\u0432\u0435\u0442", "flower blossom"},
-		{"\u0440\u043e\u0437", "rose"},
-		{"\u0434\u0435\u0440\u0435\u0432", "tree"},
-		{"\u0433\u0440\u0438\u0431", "mushroom"},
-		{"\u043f\u0442\u0438\u0446", "bird"},
-		{"\u0440\u044b\u0431", "fish"},
-		{"\u043c\u0435\u0434\u0432\u0435\u0434", "bear"},
-		{"\u0437\u0430\u044f\u0446", "rabbit"},
-		{"\u043a\u0440\u043e\u043b", "rabbit bunny"},
-		{"\u043b\u0438\u0441", "fox"},
-		{"\u0432\u043e\u043b\u043a", "wolf"},
-		{"\u043c\u044b\u0448", "mouse rat"},
-		{"\u043b\u043e\u0448\u0430\u0434", "horse"},
-		{"\u043a\u043e\u0440\u043e\u0432", "cow"},
-		{"\u0442\u0438\u0433\u0440", "tiger"},
-		{"\u043b\u0435\u0432", "lion"},
-		{"\u0441\u0432\u0438\u043d", "pig"},
-		{"\u043e\u0431\u0435\u0437\u044c\u044f\u043d", "monkey"},
-		{"\u0431\u0430\u043d\u0430\u043d", "banana"},
-		{"\u044f\u0431\u043b\u043e\u043a", "apple"},
-		{"\u043f\u0438\u0446\u0446", "pizza"},
-		{"\u0442\u043e\u0440\u0442", "cake"},
-		{"\u043a\u043e\u0444\u0435", "coffee"},
-		{"\u043f\u0438\u0432", "beer"},
-		{"\u0444\u043b\u0430\u0433", "flag"},
-		{"\u0443\u043a\u0440\u0430\u0438\u043d", "ukraine"},
-		{"\u043f\u043e\u0434\u0430\u0440", "gift present"},
-		{"\u043f\u0440\u0430\u0437\u0434", "party celebration"},
-		{"\u043a\u043e\u043c\u043f\u044c\u044e\u0442", "computer laptop"},
-		{"\u0442\u0435\u043b\u0435\u0444\u043e\u043d", "phone"},
-		{"\u043c\u043e\u043b\u043e\u0442", "hammer"},
-		{"\u0447\u0435\u0440\u0435\u043f", "skull"},
-		{"\u0433\u0430\u043b\u043e\u0447", "check mark"},
-		{"\u0437\u0430\u043c\u043e\u043a", "lock"},
-		{"\u043a\u043b\u044e\u0447", "key"},
-		{"\u0441\u043c\u0430\u0439\u043b", "face smile"},
-		{"\u0431\u0435\u0433", "run running"},
-	};
-	for(const auto &Alias : aAliases)
+	struct SEmojiEntry
 	{
-		if(!str_utf8_find_nocase(pQuery, Alias[0]))
-			continue;
-		std::string_view Keywords(Alias[1]);
-		while(!Keywords.empty())
+		const char *m_pEmoji;
+		const char *m_pName;
+		int m_Category; // 0: Smileys, 1: Gestures & Hearts, 2: People & Reactions, 3: Celebration & Symbols
+		int m_Index;
+	};
+
+	constexpr SEmojiEntry aEmojiCatalog[] = {
+#include "reiv_emoji_catalog.inc"
+	};
+
+	constexpr int EMOJI_PAGE_SIDE = 16;
+	constexpr int EMOJI_PAGE_SIZE = EMOJI_PAGE_SIDE * EMOJI_PAGE_SIDE;
+	constexpr int EMOJI_PAGE_COUNT = (std::size(aEmojiCatalog) + EMOJI_PAGE_SIZE - 1) / EMOJI_PAGE_SIZE;
+
+	int EmojiIndex(std::string_view Emoji)
+	{
+		static const auto s_EmojiIndices = [] {
+			std::unordered_map<std::string_view, int> Indices;
+			Indices.reserve(std::size(aEmojiCatalog));
+			for(const auto &Entry : aEmojiCatalog)
+				Indices.emplace(Entry.m_pEmoji, Entry.m_Index);
+			return Indices;
+		}();
+		const auto It = s_EmojiIndices.find(Emoji);
+		return It != s_EmojiIndices.end() ? It->second : -1;
+	}
+
+	bool EmojiMatches(const SEmojiEntry &Entry, const char *pQuery)
+	{
+		if(!*pQuery || str_utf8_find_nocase(Entry.m_pName, pQuery) || str_find(Entry.m_pEmoji, pQuery))
+			return true;
+		static constexpr const char *aAliases[][2] = {
+			{"\u0441\u043e\u0431\u0430\u043a", "dog puppy"},
+			{"\u043a\u043e\u0448", "cat kitten"},
+			{"\u043a\u043e\u0442", "cat kitten"},
+			{"\u0441\u0435\u0440\u0434", "heart"},
+			{"\u043b\u044e\u0431", "heart love kiss"},
+			{"\u0441\u043c\u0435\u0445", "laugh joy"},
+			{"\u0441\u043c\u0435", "laugh joy smile"},
+			{"\u0443\u043b\u044b\u0431", "smile grin"},
+			{"\u0440\u0430\u0434", "happy joy grin"},
+			{"\u0433\u0440\u0443\u0441\u0442", "sad frown"},
+			{"\u043f\u043b\u0430\u0447", "cry sob tears"},
+			{"\u0441\u043b\u0435\u0437", "cry tears"},
+			{"\u0437\u043b", "angry rage"},
+			{"\u043e\u0433\u043e\u043d", "fire flame"},
+			{"\u043e\u0433\u043d\u044f", "fire flame"},
+			{"\u043f\u043e\u0436\u0430\u0440", "fire"},
+			{"\u0433\u043e\u043b\u043e\u0432", "face head"},
+			{"\u043f\u0430\u043b\u0435\u0446", "thumb finger"},
+			{"\u043b\u0430\u0439\u043a", "thumb up"},
+			{"\u0440\u0443\u043a", "hand hands"},
+			{"\u043f\u0440\u0438\u0432\u0435\u0442", "wave hi"},
+			{"\u043f\u043e\u043a\u0430", "wave goodbye"},
+			{"\u043c\u0430\u0448\u0438\u043d", "car automobile"},
+			{"\u0430\u0432\u0442\u043e", "car automobile"},
+			{"\u0432\u0435\u043b\u043e\u0441\u0438\u043f\u0435\u0434", "bike bicycle"},
+			{"\u0441\u0430\u043c\u043e\u043b\u0435\u0442", "airplane plane"},
+			{"\u043f\u043e\u0435\u0437\u0434", "train"},
+			{"\u043a\u043e\u0440\u0430\u0431", "ship boat"},
+			{"\u0440\u0430\u043a\u0435\u0442", "rocket"},
+			{"\u0437\u0432\u0435\u0437\u0434", "star sparkle"},
+			{"\u0441\u043e\u043b\u043d", "sun"},
+			{"\u043b\u0443\u043d", "moon"},
+			{"\u0441\u043d\u0435\u0433", "snow snowflake"},
+			{"\u0434\u043e\u0436\u0434", "rain"},
+			{"\u043c\u043e\u043b\u043d\u0438", "lightning thunder"},
+			{"\u0432\u043e\u0434\u0430", "water droplet"},
+			{"\u0446\u0432\u0435\u0442", "flower blossom"},
+			{"\u0440\u043e\u0437", "rose"},
+			{"\u0434\u0435\u0440\u0435\u0432", "tree"},
+			{"\u0433\u0440\u0438\u0431", "mushroom"},
+			{"\u043f\u0442\u0438\u0446", "bird"},
+			{"\u0440\u044b\u0431", "fish"},
+			{"\u043c\u0435\u0434\u0432\u0435\u0434", "bear"},
+			{"\u0437\u0430\u044f\u0446", "rabbit"},
+			{"\u043a\u0440\u043e\u043b", "rabbit bunny"},
+			{"\u043b\u0438\u0441", "fox"},
+			{"\u0432\u043e\u043b\u043a", "wolf"},
+			{"\u043c\u044b\u0448", "mouse rat"},
+			{"\u043b\u043e\u0448\u0430\u0434", "horse"},
+			{"\u043a\u043e\u0440\u043e\u0432", "cow"},
+			{"\u0442\u0438\u0433\u0440", "tiger"},
+			{"\u043b\u0435\u0432", "lion"},
+			{"\u0441\u0432\u0438\u043d", "pig"},
+			{"\u043e\u0431\u0435\u0437\u044c\u044f\u043d", "monkey"},
+			{"\u0431\u0430\u043d\u0430\u043d", "banana"},
+			{"\u044f\u0431\u043b\u043e\u043a", "apple"},
+			{"\u043f\u0438\u0446\u0446", "pizza"},
+			{"\u0442\u043e\u0440\u0442", "cake"},
+			{"\u043a\u043e\u0444\u0435", "coffee"},
+			{"\u043f\u0438\u0432", "beer"},
+			{"\u0444\u043b\u0430\u0433", "flag"},
+			{"\u0443\u043a\u0440\u0430\u0438\u043d", "ukraine"},
+			{"\u043f\u043e\u0434\u0430\u0440", "gift present"},
+			{"\u043f\u0440\u0430\u0437\u0434", "party celebration"},
+			{"\u043a\u043e\u043c\u043f\u044c\u044e\u0442", "computer laptop"},
+			{"\u0442\u0435\u043b\u0435\u0444\u043e\u043d", "phone"},
+			{"\u043c\u043e\u043b\u043e\u0442", "hammer"},
+			{"\u0447\u0435\u0440\u0435\u043f", "skull"},
+			{"\u0433\u0430\u043b\u043e\u0447", "check mark"},
+			{"\u0437\u0430\u043c\u043e\u043a", "lock"},
+			{"\u043a\u043b\u044e\u0447", "key"},
+			{"\u0441\u043c\u0430\u0439\u043b", "face smile"},
+			{"\u0431\u0435\u0433", "run running"},
+		};
+		for(const auto &Alias : aAliases)
 		{
-			const auto Split = Keywords.find(' ');
-			const std::string Term(Keywords.substr(0, Split));
-			if(str_utf8_find_nocase(Entry.m_pName, Term.c_str()))
-				return true;
-			if(Split == std::string_view::npos)
-				break;
-			Keywords.remove_prefix(Split + 1);
+			if(!str_utf8_find_nocase(pQuery, Alias[0]))
+				continue;
+			std::string_view Keywords(Alias[1]);
+			while(!Keywords.empty())
+			{
+				const auto Split = Keywords.find(' ');
+				const std::string Term(Keywords.substr(0, Split));
+				if(str_utf8_find_nocase(Entry.m_pName, Term.c_str()))
+					return true;
+				if(Split == std::string_view::npos)
+					break;
+				Keywords.remove_prefix(Split + 1);
+			}
+		}
+		return false;
+	}
+
+	constexpr const char *apQuickReactions[] = {"👍", "❤️", "😂", "🔥"};
+
+	struct SSticker
+	{
+		const char *m_pId;
+		const char *m_pLabel;
+		const char *m_pEmoji;
+		int m_Pack; // 0: Reiv, 1: Tee, 2: Pet
+		bool m_Animated;
+		int m_Emote = EMOTE_NORMAL;
+		vec2 m_Look = vec2(1.0f, 0.0f);
+	};
+
+	constexpr SSticker aStickers[] = {
+		{"rise:wave", "Wave", "👋", 0, false},
+		{"rise:heart", "Heart", "❤️", 0, true},
+		{"tee:happy", "Tee Happy", nullptr, 1, false, EMOTE_HAPPY, vec2(1.0f, -0.15f)},
+		{"tee:surprise", "Tee Wow", nullptr, 1, true, EMOTE_SURPRISE, vec2(1.0f, -0.35f)},
+		{"pet:cheer", "Pet Cheer", nullptr, 2, true, EMOTE_HAPPY, vec2(0.8f, -0.6f)},
+		{"pet:sleep", "Pet Sleep", nullptr, 2, false, EMOTE_BLINK, vec2(0.4f, 0.6f)},
+		{"tee:grin", "Tee Grin", nullptr, 1, false, EMOTE_HAPPY, vec2(1.0f, -0.49f)},
+		{"tee:oops", "Tee Oops", nullptr, 1, true, EMOTE_SURPRISE, vec2(-1.0f, -0.17f)},
+		{"tee:focus", "Tee Focus", nullptr, 1, false, EMOTE_ANGRY, vec2(1.0f, 0.17f)},
+		{"tee:squint", "Tee Squint", nullptr, 1, true, EMOTE_BLINK, vec2(-1.0f, 0.49f)},
+		{"tee:ouch", "Tee Ouch", nullptr, 1, false, EMOTE_PAIN, vec2(1.0f, -0.49f)},
+		{"tee:look", "Tee Look", nullptr, 1, true, EMOTE_NORMAL, vec2(-1.0f, -0.17f)},
+		{"tee:look_up", "Tee Look up", nullptr, 1, false, EMOTE_NORMAL, vec2(1.0f, 0.17f)},
+		{"tee:side_eye", "Tee Side eye", nullptr, 1, true, EMOTE_ANGRY, vec2(-1.0f, 0.49f)},
+		{"pet:grin", "Pet Grin", nullptr, 2, false, EMOTE_HAPPY, vec2(1.0f, -0.49f)},
+		{"pet:oops", "Pet Oops", nullptr, 2, true, EMOTE_SURPRISE, vec2(-1.0f, -0.17f)},
+		{"pet:focus", "Pet Focus", nullptr, 2, false, EMOTE_ANGRY, vec2(1.0f, 0.17f)},
+		{"pet:squint", "Pet Squint", nullptr, 2, true, EMOTE_BLINK, vec2(-1.0f, 0.49f)},
+		{"pet:ouch", "Pet Ouch", nullptr, 2, false, EMOTE_PAIN, vec2(1.0f, -0.49f)},
+		{"pet:look", "Pet Look", nullptr, 2, true, EMOTE_NORMAL, vec2(-1.0f, -0.17f)},
+		{"pet:look_up", "Pet Look up", nullptr, 2, false, EMOTE_NORMAL, vec2(1.0f, 0.17f)},
+		{"pet:side_eye", "Pet Side eye", nullptr, 2, true, EMOTE_ANGRY, vec2(-1.0f, 0.49f)},
+	};
+
+	const SSticker *FindSticker(const std::string &Id)
+	{
+		for(const auto &Entry : aStickers)
+			if(Id == Entry.m_pId)
+				return &Entry;
+		return nullptr;
+	}
+
+	std::string StickerPreviewText(const std::string &Id)
+	{
+		if(const auto *pSticker = FindSticker(Id))
+			return std::string("[") + Localize("Sticker") + ": " + Localize(pSticker->m_pLabel) + "]";
+		return std::string("[") + Localize("Sticker") + "]";
+	}
+
+	std::string Text(const json_value &Value)
+	{
+		return Value.type == json_string ? static_cast<const char *>(Value) : "";
+	}
+
+	int64_t Number(const json_value &Value)
+	{
+		return Value.type == json_integer ? std::max<int64_t>(0, Value.u.integer) : 0;
+	}
+
+	bool Yes(const json_value &Value)
+	{
+		return Value.type == json_boolean && Value.u.boolean;
+	}
+
+	void Attribute(CJsonWriter &Writer, const char *pKey, const char *pValue)
+	{
+		Writer.WriteAttribute(pKey);
+		Writer.WriteStrValue(pValue);
+	}
+
+	void Boolean(CJsonWriter &Writer, const char *pKey, bool Value)
+	{
+		Writer.WriteAttribute(pKey);
+		Writer.WriteBoolValue(Value);
+	}
+
+	std::string MessageNonce()
+	{
+		unsigned char aBytes[16];
+		secure_random_fill(aBytes, sizeof(aBytes));
+		aBytes[6] = (aBytes[6] & 15) | 64;
+		aBytes[8] = (aBytes[8] & 63) | 128;
+		char aId[37];
+		str_format(aId, sizeof(aId), "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+			aBytes[0], aBytes[1], aBytes[2], aBytes[3], aBytes[4], aBytes[5], aBytes[6], aBytes[7],
+			aBytes[8], aBytes[9], aBytes[10], aBytes[11], aBytes[12], aBytes[13], aBytes[14], aBytes[15]);
+		return aId;
+	}
+
+	// Extract "HH:MM" and "YYYY-MM-DD" from ISO-8601 timestamp string.
+	void FormatTimestamp(const std::string &Iso, char *pTime, size_t TimeSize, char *pDate, size_t DateSize)
+	{
+		if(Iso.size() >= 16 && Iso[10] == 'T')
+		{
+			std::tm Utc{};
+			Utc.tm_year = str_toint(Iso.substr(0, 4).c_str()) - 1900;
+			Utc.tm_mon = str_toint(Iso.substr(5, 2).c_str()) - 1;
+			Utc.tm_mday = str_toint(Iso.substr(8, 2).c_str());
+			Utc.tm_hour = str_toint(Iso.substr(11, 2).c_str());
+			Utc.tm_min = str_toint(Iso.substr(14, 2).c_str());
+			time_t Stamp;
+#if defined(CONF_FAMILY_WINDOWS)
+			Stamp = _mkgmtime(&Utc);
+#else
+			Stamp = timegm(&Utc);
+#endif
+			std::tm Local{};
+#if defined(CONF_FAMILY_WINDOWS)
+			localtime_s(&Local, &Stamp);
+#else
+			localtime_r(&Stamp, &Local);
+#endif
+			str_format(pDate, DateSize, "%04d-%02d-%02d", Local.tm_year + 1900, Local.tm_mon + 1, Local.tm_mday);
+			str_format(pTime, TimeSize, "%02d:%02d", Local.tm_hour, Local.tm_min);
+		}
+		else
+		{
+			pTime[0] = '\0';
+			pDate[0] = '\0';
 		}
 	}
-	return false;
-}
 
-constexpr const char *apQuickReactions[] = {"👍", "❤️", "😂", "🔥"};
-
-struct SSticker
-{
-	const char *m_pId;
-	const char *m_pLabel;
-	const char *m_pEmoji;
-	int m_Pack; // 0: Reiv, 1: Tee, 2: Pet
-	bool m_Animated;
-	int m_Emote = EMOTE_NORMAL;
-	vec2 m_Look = vec2(1.0f, 0.0f);
-};
-
-constexpr SSticker aStickers[] = {
-	{"rise:wave", "Wave", "👋", 0, false},
-	{"rise:heart", "Heart", "❤️", 0, true},
-	{"tee:happy", "Tee Happy", nullptr, 1, false, EMOTE_HAPPY, vec2(1.0f, -0.15f)},
-	{"tee:surprise", "Tee Wow", nullptr, 1, true, EMOTE_SURPRISE, vec2(1.0f, -0.35f)},
-	{"pet:cheer", "Pet Cheer", nullptr, 2, true, EMOTE_HAPPY, vec2(0.8f, -0.6f)},
-	{"pet:sleep", "Pet Sleep", nullptr, 2, false, EMOTE_BLINK, vec2(0.4f, 0.6f)},
-	{"tee:grin", "Tee Grin", nullptr, 1, false, EMOTE_HAPPY, vec2(1.0f, -0.49f)},
-	{"tee:oops", "Tee Oops", nullptr, 1, true, EMOTE_SURPRISE, vec2(-1.0f, -0.17f)},
-	{"tee:focus", "Tee Focus", nullptr, 1, false, EMOTE_ANGRY, vec2(1.0f, 0.17f)},
-	{"tee:squint", "Tee Squint", nullptr, 1, true, EMOTE_BLINK, vec2(-1.0f, 0.49f)},
-	{"tee:ouch", "Tee Ouch", nullptr, 1, false, EMOTE_PAIN, vec2(1.0f, -0.49f)},
-	{"tee:look", "Tee Look", nullptr, 1, true, EMOTE_NORMAL, vec2(-1.0f, -0.17f)},
-	{"tee:look_up", "Tee Look up", nullptr, 1, false, EMOTE_NORMAL, vec2(1.0f, 0.17f)},
-	{"tee:side_eye", "Tee Side eye", nullptr, 1, true, EMOTE_ANGRY, vec2(-1.0f, 0.49f)},
-	{"pet:grin", "Pet Grin", nullptr, 2, false, EMOTE_HAPPY, vec2(1.0f, -0.49f)},
-	{"pet:oops", "Pet Oops", nullptr, 2, true, EMOTE_SURPRISE, vec2(-1.0f, -0.17f)},
-	{"pet:focus", "Pet Focus", nullptr, 2, false, EMOTE_ANGRY, vec2(1.0f, 0.17f)},
-	{"pet:squint", "Pet Squint", nullptr, 2, true, EMOTE_BLINK, vec2(-1.0f, 0.49f)},
-	{"pet:ouch", "Pet Ouch", nullptr, 2, false, EMOTE_PAIN, vec2(1.0f, -0.49f)},
-	{"pet:look", "Pet Look", nullptr, 2, true, EMOTE_NORMAL, vec2(-1.0f, -0.17f)},
-	{"pet:look_up", "Pet Look up", nullptr, 2, false, EMOTE_NORMAL, vec2(1.0f, 0.17f)},
-	{"pet:side_eye", "Pet Side eye", nullptr, 2, true, EMOTE_ANGRY, vec2(-1.0f, 0.49f)},
-};
-
-const SSticker *FindSticker(const std::string &Id)
-{
-	for(const auto &Entry : aStickers)
-		if(Id == Entry.m_pId)
-			return &Entry;
-	return nullptr;
-}
-
-std::string StickerPreviewText(const std::string &Id)
-{
-	if(const auto *pSticker = FindSticker(Id))
-		return std::string("[") + Localize("Sticker") + ": " + Localize(pSticker->m_pLabel) + "]";
-	return std::string("[") + Localize("Sticker") + "]";
-}
-
-std::string Text(const json_value &Value)
-{
-	return Value.type == json_string ? static_cast<const char *>(Value) : "";
-}
-
-int64_t Number(const json_value &Value)
-{
-	return Value.type == json_integer ? std::max<int64_t>(0, Value.u.integer) : 0;
-}
-
-bool Yes(const json_value &Value)
-{
-	return Value.type == json_boolean && Value.u.boolean;
-}
-
-void Attribute(CJsonWriter &Writer, const char *pKey, const char *pValue)
-{
-	Writer.WriteAttribute(pKey);
-	Writer.WriteStrValue(pValue);
-}
-
-void Boolean(CJsonWriter &Writer, const char *pKey, bool Value)
-{
-	Writer.WriteAttribute(pKey);
-	Writer.WriteBoolValue(Value);
-}
-
-std::string MessageNonce()
-{
-	unsigned char aBytes[16];
-	secure_random_fill(aBytes, sizeof(aBytes));
-	aBytes[6] = (aBytes[6] & 15) | 64;
-	aBytes[8] = (aBytes[8] & 63) | 128;
-	char aId[37];
-	str_format(aId, sizeof(aId), "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-		aBytes[0], aBytes[1], aBytes[2], aBytes[3], aBytes[4], aBytes[5], aBytes[6], aBytes[7],
-		aBytes[8], aBytes[9], aBytes[10], aBytes[11], aBytes[12], aBytes[13], aBytes[14], aBytes[15]);
-	return aId;
-}
-
-// Extract "HH:MM" and "YYYY-MM-DD" from ISO-8601 timestamp string.
-void FormatTimestamp(const std::string &Iso, char *pTime, size_t TimeSize, char *pDate, size_t DateSize)
-{
-	if(Iso.size() >= 16 && Iso[10] == 'T')
+	std::string RelativeTimestamp(const std::string &Iso)
 	{
-		std::tm Utc{};
-		Utc.tm_year = str_toint(Iso.substr(0, 4).c_str()) - 1900;
-		Utc.tm_mon = str_toint(Iso.substr(5, 2).c_str()) - 1;
-		Utc.tm_mday = str_toint(Iso.substr(8, 2).c_str());
-		Utc.tm_hour = str_toint(Iso.substr(11, 2).c_str());
-		Utc.tm_min = str_toint(Iso.substr(14, 2).c_str());
-		time_t Stamp;
-#if defined(CONF_FAMILY_WINDOWS)
-		Stamp = _mkgmtime(&Utc);
-#else
-		Stamp = timegm(&Utc);
-#endif
-		std::tm Local{};
-#if defined(CONF_FAMILY_WINDOWS)
-		localtime_s(&Local, &Stamp);
-#else
-		localtime_r(&Stamp, &Local);
-#endif
-		str_format(pDate, DateSize, "%04d-%02d-%02d", Local.tm_year + 1900, Local.tm_mon + 1, Local.tm_mday);
-		str_format(pTime, TimeSize, "%02d:%02d", Local.tm_hour, Local.tm_min);
-	}
-	else
-	{
-		pTime[0] = '\0';
-		pDate[0] = '\0';
-	}
-}
-
-std::string RelativeTimestamp(const std::string &Iso)
-{
-	if(Iso.size() < 16 || Iso[4] != '-' || Iso[7] != '-' || Iso[10] != 'T')
-		return {};
-	const int Year = str_toint(Iso.substr(0, 4).c_str());
-	const unsigned Month = str_toint(Iso.substr(5, 2).c_str());
-	const unsigned Day = str_toint(Iso.substr(8, 2).c_str());
-	const int Hour = str_toint(Iso.substr(11, 2).c_str());
-	const int Minute = str_toint(Iso.substr(14, 2).c_str());
-	if(Month < 1 || Month > 12 || Day < 1 || Day > 31 || Hour > 23 || Minute > 59)
-		return {};
-	const int AdjustedYear = Year - (Month <= 2);
-	const int Era = (AdjustedYear >= 0 ? AdjustedYear : AdjustedYear - 399) / 400;
-	const unsigned YearOfEra = static_cast<unsigned>(AdjustedYear - Era * 400);
-	const unsigned DayOfYear = static_cast<unsigned>((153 * (static_cast<int>(Month) + (Month > 2 ? -3 : 9)) + 2) / 5 + static_cast<int>(Day) - 1);
-	const unsigned DayOfEra = YearOfEra * 365 + YearOfEra / 4 - YearOfEra / 100 + DayOfYear;
-	const int64_t Stamp = (static_cast<int64_t>(Era) * 146097 + DayOfEra - 719468) * 86400 + Hour * 3600 + Minute * 60;
-	const int64_t Diff = std::max<int64_t>(0, time_timestamp() - Stamp);
-	char aBuf[64];
-	if(Diff < 60)
-		return Localize("just now");
-	const int64_t Count = Diff < 3600 ? Diff / 60 : Diff < 86400 ? Diff / 3600 : Diff / 86400;
-	const bool One = Count % 10 == 1 && Count % 100 != 11;
-	const bool Few = Count % 10 >= 2 && Count % 10 <= 4 && (Count % 100 < 12 || Count % 100 > 14);
-	const char *pUnit = Diff < 3600 ? (One ? "minute ago" : Few ? "minutes ago (few)" : "minutes ago") :
-		Diff < 86400 ? (One ? "hour ago" : Few ? "hours ago (few)" : "hours ago") :
-		(One ? "day ago" : Few ? "days ago (few)" : "days ago");
-	str_format(aBuf, sizeof(aBuf), Localize(pUnit), static_cast<long long>(Count));
-	return aBuf;
-}
-
-bool SameAuthorSeries(bool PreviousMine, const std::string &PreviousAuthor, const std::string &PreviousTime,
-	bool CurrentMine, const std::string &CurrentAuthor, const std::string &CurrentTime, bool Global)
-{
-	const auto ValidMinute = [](const std::string &Time) {
-		if(Time.size() < 16 || Time[4] != '-' || Time[7] != '-' || (Time[10] != 'T' && Time[10] != ' ') || Time[13] != ':')
-			return false;
-		for(const int Pos : {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15})
-			if(Time[Pos] < '0' || Time[Pos] > '9')
-				return false;
-		const int Month = str_toint(Time.substr(5, 2).c_str());
-		const int Day = str_toint(Time.substr(8, 2).c_str());
-		const int Hour = str_toint(Time.substr(11, 2).c_str());
-		const int Minute = str_toint(Time.substr(14, 2).c_str());
-		return Month >= 1 && Month <= 12 && Day >= 1 && Day <= 31 && Hour <= 23 && Minute <= 59;
-	};
-	if(PreviousMine != CurrentMine || (Global && PreviousAuthor != CurrentAuthor) ||
-		!ValidMinute(PreviousTime) || !ValidMinute(CurrentTime) || PreviousTime.substr(0, 10) != CurrentTime.substr(0, 10))
-		return false;
-	const int PreviousMinute = str_toint(PreviousTime.substr(11, 2).c_str()) * 60 + str_toint(PreviousTime.substr(14, 2).c_str());
-	const int CurrentMinute = str_toint(CurrentTime.substr(11, 2).c_str()) * 60 + str_toint(CurrentTime.substr(14, 2).c_str());
-	return std::abs(PreviousMinute - CurrentMinute) <= 5;
-}
-
-std::string FormatLastSeen(int64_t LastSeen)
-{
-	if(LastSeen <= 0)
-		return Localize("Offline");
-	const int64_t Diff = std::max<int64_t>(0, time_timestamp() - LastSeen);
-	char aBuf[64];
-	if(Diff < 60)
-		str_format(aBuf, sizeof(aBuf), "%s", Localize("Last seen just now"));
-	else
-	{
-		const int64_t Count = Diff < 3600 ? Diff / 60 : Diff < 86400 ? Diff / 3600 : Diff / 86400;
+		if(Iso.size() < 16 || Iso[4] != '-' || Iso[7] != '-' || Iso[10] != 'T')
+			return {};
+		const int Year = str_toint(Iso.substr(0, 4).c_str());
+		const unsigned Month = str_toint(Iso.substr(5, 2).c_str());
+		const unsigned Day = str_toint(Iso.substr(8, 2).c_str());
+		const int Hour = str_toint(Iso.substr(11, 2).c_str());
+		const int Minute = str_toint(Iso.substr(14, 2).c_str());
+		if(Month < 1 || Month > 12 || Day < 1 || Day > 31 || Hour > 23 || Minute > 59)
+			return {};
+		const int AdjustedYear = Year - (Month <= 2);
+		const int Era = (AdjustedYear >= 0 ? AdjustedYear : AdjustedYear - 399) / 400;
+		const unsigned YearOfEra = static_cast<unsigned>(AdjustedYear - Era * 400);
+		const unsigned DayOfYear = static_cast<unsigned>((153 * (static_cast<int>(Month) + (Month > 2 ? -3 : 9)) + 2) / 5 + static_cast<int>(Day) - 1);
+		const unsigned DayOfEra = YearOfEra * 365 + YearOfEra / 4 - YearOfEra / 100 + DayOfYear;
+		const int64_t Stamp = (static_cast<int64_t>(Era) * 146097 + DayOfEra - 719468) * 86400 + Hour * 3600 + Minute * 60;
+		const int64_t Diff = std::max<int64_t>(0, time_timestamp() - Stamp);
+		char aBuf[64];
+		if(Diff < 60)
+			return Localize("just now");
+		const int64_t Count = Diff < 3600 ? Diff / 60 : Diff < 86400 ? Diff / 3600 :
+									       Diff / 86400;
 		const bool One = Count % 10 == 1 && Count % 100 != 11;
 		const bool Few = Count % 10 >= 2 && Count % 10 <= 4 && (Count % 100 < 12 || Count % 100 > 14);
-		const char *pUnit = Diff < 3600 ? (One ? "Last seen %lld minute ago" : Few ? "Last seen %lld minutes ago (few)" : "Last seen %lld minutes ago") :
-			Diff < 86400 ? (One ? "Last seen %lld hour ago" : Few ? "Last seen %lld hours ago (few)" : "Last seen %lld hours ago") :
-			(One ? "Last seen %lld day ago" : Few ? "Last seen %lld days ago (few)" : "Last seen %lld days ago");
+		const char *pUnit = Diff < 3600  ? (One ? "minute ago" : Few ? "minutes ago (few)" :
+									       "minutes ago") :
+				    Diff < 86400 ? (One ? "hour ago" : Few ? "hours ago (few)" :
+									     "hours ago") :
+						   (One ? "day ago" : Few ? "days ago (few)" :
+									    "days ago");
 		str_format(aBuf, sizeof(aBuf), Localize(pUnit), static_cast<long long>(Count));
+		return aBuf;
 	}
-	return aBuf;
-}
 
-// Popup state for message context menu, reaction catalog, forward picker, sticker/emoji panel, user menu, and confirmations.
-struct SMessengerPopupState
-{
-	CMenus *m_pMenus = nullptr;
-	int64_t m_MessageId = 0;
-	std::string m_PeerId;
-	std::string m_PeerName;
-	bool m_PeerBlocked = false;
-	std::string m_ForwardKind;
-	std::string m_ForwardBody;
-	std::string m_ForwardAuthor;
-	int m_ReactionCategory = 0;
-	int m_StickerPanelTab = 1; // 0: Emojis, 1: Stickers
-	int m_StickerPackTab = 0; // 0: All, 1: Tee, 2: Pet
-	std::string m_HoverStickerId;
-} g_MessengerPopup;
+	bool SameAuthorSeries(bool PreviousMine, const std::string &PreviousAuthor, const std::string &PreviousTime,
+		bool CurrentMine, const std::string &CurrentAuthor, const std::string &CurrentTime, bool Global)
+	{
+		const auto ValidMinute = [](const std::string &Time) {
+			if(Time.size() < 16 || Time[4] != '-' || Time[7] != '-' || (Time[10] != 'T' && Time[10] != ' ') || Time[13] != ':')
+				return false;
+			for(const int Pos : {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15})
+				if(Time[Pos] < '0' || Time[Pos] > '9')
+					return false;
+			const int Month = str_toint(Time.substr(5, 2).c_str());
+			const int Day = str_toint(Time.substr(8, 2).c_str());
+			const int Hour = str_toint(Time.substr(11, 2).c_str());
+			const int Minute = str_toint(Time.substr(14, 2).c_str());
+			return Month >= 1 && Month <= 12 && Day >= 1 && Day <= 31 && Hour <= 23 && Minute <= 59;
+		};
+		if(PreviousMine != CurrentMine || (Global && PreviousAuthor != CurrentAuthor) ||
+			!ValidMinute(PreviousTime) || !ValidMinute(CurrentTime) || PreviousTime.substr(0, 10) != CurrentTime.substr(0, 10))
+			return false;
+		const int PreviousMinute = str_toint(PreviousTime.substr(11, 2).c_str()) * 60 + str_toint(PreviousTime.substr(14, 2).c_str());
+		const int CurrentMinute = str_toint(CurrentTime.substr(11, 2).c_str()) * 60 + str_toint(CurrentTime.substr(14, 2).c_str());
+		return std::abs(PreviousMinute - CurrentMinute) <= 5;
+	}
 
-SPopupMenuId s_MsgContextPopupId;
-SPopupMenuId s_ReactionCatalogPopupId;
-SPopupMenuId s_ForwardPopupId;
-SPopupMenuId s_DeleteConfirmPopupId;
-SPopupMenuId s_UserContextPopupId;
-SPopupMenuId s_BlockConfirmPopupId;
-SPopupMenuId s_StickerPanelPopupId;
-SPopupMenuId s_HeaderActionsPopupId;
-CLineInputBuffered<48> s_ReactionSearchInput;
+	std::string FormatLastSeen(int64_t LastSeen)
+	{
+		if(LastSeen <= 0)
+			return Localize("Offline");
+		const int64_t Diff = std::max<int64_t>(0, time_timestamp() - LastSeen);
+		char aBuf[64];
+		if(Diff < 60)
+			str_format(aBuf, sizeof(aBuf), "%s", Localize("Last seen just now"));
+		else
+		{
+			const int64_t Count = Diff < 3600 ? Diff / 60 : Diff < 86400 ? Diff / 3600 :
+										       Diff / 86400;
+			const bool One = Count % 10 == 1 && Count % 100 != 11;
+			const bool Few = Count % 10 >= 2 && Count % 10 <= 4 && (Count % 100 < 12 || Count % 100 > 14);
+			const char *pUnit = Diff < 3600  ? (One ? "Last seen %lld minute ago" : Few ? "Last seen %lld minutes ago (few)" :
+												      "Last seen %lld minutes ago") :
+					    Diff < 86400 ? (One ? "Last seen %lld hour ago" : Few ? "Last seen %lld hours ago (few)" :
+												    "Last seen %lld hours ago") :
+							   (One ? "Last seen %lld day ago" : Few ? "Last seen %lld days ago (few)" :
+												   "Last seen %lld days ago");
+			str_format(aBuf, sizeof(aBuf), Localize(pUnit), static_cast<long long>(Count));
+		}
+		return aBuf;
+	}
+
+	// Popup state for message context menu, reaction catalog, forward picker, sticker/emoji panel, user menu, and confirmations.
+	struct SMessengerPopupState
+	{
+		CMenus *m_pMenus = nullptr;
+		int64_t m_MessageId = 0;
+		std::string m_PeerId;
+		std::string m_PeerName;
+		bool m_PeerBlocked = false;
+		std::string m_ForwardKind;
+		std::string m_ForwardBody;
+		std::string m_ForwardAuthor;
+		int m_ReactionCategory = 0;
+		int m_StickerPanelTab = 1; // 0: Emojis, 1: Stickers
+		int m_StickerPackTab = 0; // 0: All, 1: Tee, 2: Pet
+		std::string m_HoverStickerId;
+	} g_MessengerPopup;
+
+	SPopupMenuId s_MsgContextPopupId;
+	SPopupMenuId s_ReactionCatalogPopupId;
+	SPopupMenuId s_ForwardPopupId;
+	SPopupMenuId s_DeleteConfirmPopupId;
+	SPopupMenuId s_UserContextPopupId;
+	SPopupMenuId s_BlockConfirmPopupId;
+	SPopupMenuId s_StickerPanelPopupId;
+	SPopupMenuId s_HeaderActionsPopupId;
+	CLineInputBuffered<48> s_ReactionSearchInput;
 }
 
 std::vector<const char *> CMenus::FindReivEmoji(const char *pQuery) const
@@ -621,7 +630,7 @@ void CMenus::SelectMessengerPeer(const std::string &Id, const std::string &Name)
 		if(m_MessengerEditId == 0)
 			m_MessengerDrafts[m_MessengerPeer] = m_MessengerInput.GetString();
 	}
-		m_MessengerPeer = Id;
+	m_MessengerPeer = Id;
 	m_MessengerPeerName = Name;
 	m_MessengerClearedThrough = 0;
 	const std::string ClearPath = MessengerClearPath();
@@ -697,13 +706,15 @@ void CMenus::SendMessenger(const char *pKind, const char *pBody, const char *pFo
 		const bool PreserveAppearance = pForwardedAuthor != nullptr;
 		Writer.WriteAttribute("meta");
 		Writer.BeginObject();
-		Attribute(Writer, "tee_skin", PreserveAppearance ? Forward.m_TeeSkin.c_str() : g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin : "default");
+		Attribute(Writer, "tee_skin", PreserveAppearance ? Forward.m_TeeSkin.c_str() : g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin :
+															    "default");
 		Boolean(Writer, "tee_custom", PreserveAppearance ? Forward.m_TeeCustom : g_Config.m_ClPlayerUseCustomColor != 0);
 		Writer.WriteAttribute("tee_body");
 		Writer.WriteIntValue(PreserveAppearance ? Forward.m_TeeBody : g_Config.m_ClPlayerColorBody & 0xffffff);
 		Writer.WriteAttribute("tee_feet");
 		Writer.WriteIntValue(PreserveAppearance ? Forward.m_TeeFeet : g_Config.m_ClPlayerColorFeet & 0xffffff);
-		Attribute(Writer, "pet_skin", PreserveAppearance ? Forward.m_PetSkin.c_str() : g_Config.m_ClReivPetSkin[0] ? g_Config.m_ClReivPetSkin : "twinbop");
+		Attribute(Writer, "pet_skin", PreserveAppearance ? Forward.m_PetSkin.c_str() : g_Config.m_ClReivPetSkin[0] ? g_Config.m_ClReivPetSkin :
+															     "twinbop");
 		Boolean(Writer, "pet_custom", PreserveAppearance ? Forward.m_PetCustom : g_Config.m_ClReivPetCustomColor != 0);
 		Writer.WriteAttribute("pet_body");
 		Writer.WriteIntValue(PreserveAppearance ? Forward.m_PetBody : g_Config.m_ClReivPetBodyColor & 0xffffff);
@@ -919,9 +930,9 @@ void CMenus::TickReivMessenger()
 		if(pJson)
 		{
 			const auto &Root = *pJson;
-			const bool Valid = m_MessengerReadKind == EMessengerRequest::LIST ? Root["conversations"].type == json_array :
+			const bool Valid = m_MessengerReadKind == EMessengerRequest::LIST    ? Root["conversations"].type == json_array :
 					   m_MessengerReadKind == EMessengerRequest::HISTORY ? Root["messages"].type == json_array :
-					   Root["allow_messages"].type == json_boolean && Root["share_activity"].type == json_boolean;
+											       Root["allow_messages"].type == json_boolean && Root["share_activity"].type == json_boolean;
 			if(!Valid)
 				pJson.reset();
 		}
@@ -1296,7 +1307,7 @@ CUi::EPopupMenuFunctionResult CMenus::PopupBlockConfirm(void *pContext, CUIRect 
 		return CUi::POPUP_CLOSE_CURRENT;
 	const char *pActionLabel = g_MessengerPopup.m_PeerBlocked ? Localize("Unblock") : Localize("Block");
 	if(pMenus->DoButton_Menu(&s_Confirm, pActionLabel, 0, &BlockBtn, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f,
-		g_MessengerPopup.m_PeerBlocked ? ReivStyle::BLUE.WithAlpha(0.8f) : ColorRGBA(0.75f, 0.22f, 0.26f, 0.90f)))
+		   g_MessengerPopup.m_PeerBlocked ? ReivStyle::BLUE.WithAlpha(0.8f) : ColorRGBA(0.75f, 0.22f, 0.26f, 0.90f)))
 	{
 		const std::string Body = "{}";
 		pMenus->RequestMessenger(CMenus::EMessengerRequest::BLOCK, "/" + g_MessengerPopup.m_PeerId + (g_MessengerPopup.m_PeerBlocked ? "/unblock" : "/block"), &Body);
@@ -1426,7 +1437,8 @@ CUi::EPopupMenuFunctionResult CMenus::PopupMessageContext(void *pContext, CUIRec
 		g_MessengerPopup.m_ForwardKind = Msg.m_Kind;
 		g_MessengerPopup.m_ForwardBody = Msg.m_Body;
 		g_MessengerPopup.m_ForwardAuthor = !Msg.m_ForwardedAuthor.empty() ? Msg.m_ForwardedAuthor :
-			Msg.m_Mine ? pMenus->Client()->PlayerName() : (Msg.m_Author.empty() ? pMenus->m_MessengerPeerName : Msg.m_Author);
+						   Msg.m_Mine                     ? pMenus->Client()->PlayerName() :
+										    (Msg.m_Author.empty() ? pMenus->m_MessengerPeerName : Msg.m_Author);
 		SPopupMenuProperties Props;
 		Props.m_BackgroundColor = ReivStyle::SURFACE.WithAlpha(0.96f);
 		Props.m_BorderColor = ReivStyle::TEXT.WithAlpha(0.14f);
@@ -1533,8 +1545,8 @@ CUi::EPopupMenuFunctionResult CMenus::PopupHeaderActions(void *pContext, CUIRect
 		return CUi::POPUP_CLOSE_CURRENT;
 	}
 	if(!Global && ActionRow(s_Block, pMenus->m_MessengerBlocked ? "\uF09C" : "\uF05E",
-		pMenus->m_MessengerBlocked ? Localize("Unblock") : Localize("Block"),
-		pMenus->m_MessengerBlocked ? ReivStyle::MINT : ColorRGBA(1.0f, 0.45f, 0.48f, 1.0f)))
+			      pMenus->m_MessengerBlocked ? Localize("Unblock") : Localize("Block"),
+			      pMenus->m_MessengerBlocked ? ReivStyle::MINT : ColorRGBA(1.0f, 0.45f, 0.48f, 1.0f)))
 	{
 		g_MessengerPopup.m_PeerId = pMenus->m_MessengerPeer;
 		g_MessengerPopup.m_PeerName = pMenus->m_MessengerPeerName;
@@ -1852,7 +1864,7 @@ void CMenus::RenderReivMessenger(CUIRect View)
 	Sidebar.HSplitBottom(ReivStyle::GAP, &Sidebar, nullptr);
 	static CButtonContainer s_Privacy;
 	if(Modern ? Bay::Button(Ui(), Graphics(), &s_Privacy, PrivacyBtn, Localize("Settings"), m_MessengerPrivacyOpen ? Bay::ERole::Selected : Bay::ERole::Navigation, "\uF013") :
-		DoButton_Menu(&s_Privacy, Localize("Settings"), m_MessengerPrivacyOpen, &PrivacyBtn))
+		    DoButton_Menu(&s_Privacy, Localize("Settings"), m_MessengerPrivacyOpen, &PrivacyBtn))
 		m_MessengerPrivacyOpen = !m_MessengerPrivacyOpen;
 	Sidebar.HSplitTop(Modern ? 30 : 24, &Row, &Sidebar);
 	m_MessengerChatSearchInput.SetEmptyText(Localize("Search chats"));
@@ -2251,7 +2263,8 @@ void CMenus::RenderReivMessenger(CUIRect View)
 	Ui()->DoToolTip(&s_StickerEmojiBtn, &StickerIconBtn, Localize("Emojis & Stickers"));
 
 	m_MessengerInput.SetEmptyText(m_MessengerBlocked ? Localize("Conversation blocked") :
-		m_MessengerEditId ? Localize("Edit message…") : Localize("Write a message…"));
+				      m_MessengerEditId  ? Localize("Edit message…") :
+							   Localize("Write a message…"));
 	const std::string Previous = m_MessengerInput.GetString();
 	if(!m_MessengerBlocked)
 	{
@@ -2367,10 +2380,11 @@ void CMenus::RenderReivMessenger(CUIRect View)
 		{
 			const auto Quoted = std::find_if(m_vMessengerMessages.begin(), m_vMessengerMessages.end(), [&](const auto &M) { return M.m_Id == m_MessengerReply; });
 			const char *pAuthor = Quoted != m_vMessengerMessages.end() ?
-				(Quoted->m_Mine ? Localize("You") : (Quoted->m_Author.empty() ? m_MessengerPeerName.c_str() : Quoted->m_Author.c_str())) :
-				m_MessengerPeerName.c_str();
+						      (Quoted->m_Mine ? Localize("You") : (Quoted->m_Author.empty() ? m_MessengerPeerName.c_str() : Quoted->m_Author.c_str())) :
+						      m_MessengerPeerName.c_str();
 			const std::string Snippet = Quoted == m_vMessengerMessages.end() ? Localize("Original message") :
-				Quoted->m_Kind == "sticker" ? StickerPreviewText(Quoted->m_Body) : Quoted->m_Body;
+						    Quoted->m_Kind == "sticker"          ? StickerPreviewText(Quoted->m_Body) :
+											   Quoted->m_Body;
 			const std::string Caption = std::string(pAuthor) + ": " + Snippet;
 			Label(Banner, Caption.c_str(), 10.5f, ReivStyle::MINT);
 			if(DoButton_Menu(&s_CancelBanner, "×", 0, &CancelBtn))
@@ -2449,18 +2463,18 @@ void CMenus::RenderReivMessenger(CUIRect View)
 
 		const std::string &CurrentAuthorKey = Msg.m_AuthorId.empty() ? Msg.m_Author : Msg.m_AuthorId;
 		const bool Grouped = Index > 0 && SameAuthorSeries(m_vMessengerMessages[Index - 1].m_Mine,
-			m_vMessengerMessages[Index - 1].m_AuthorId.empty() ? m_vMessengerMessages[Index - 1].m_Author : m_vMessengerMessages[Index - 1].m_AuthorId,
-			m_vMessengerMessages[Index - 1].m_Time, Msg.m_Mine, CurrentAuthorKey, Msg.m_Time, Global);
+							  m_vMessengerMessages[Index - 1].m_AuthorId.empty() ? m_vMessengerMessages[Index - 1].m_Author : m_vMessengerMessages[Index - 1].m_AuthorId,
+							  m_vMessengerMessages[Index - 1].m_Time, Msg.m_Mine, CurrentAuthorKey, Msg.m_Time, Global);
 		const bool GroupedAfter = Index + 1 < m_vMessengerMessages.size() && SameAuthorSeries(Msg.m_Mine, CurrentAuthorKey, Msg.m_Time,
-			m_vMessengerMessages[Index + 1].m_Mine,
-			m_vMessengerMessages[Index + 1].m_AuthorId.empty() ? m_vMessengerMessages[Index + 1].m_Author : m_vMessengerMessages[Index + 1].m_AuthorId,
-			m_vMessengerMessages[Index + 1].m_Time, Global);
+											     m_vMessengerMessages[Index + 1].m_Mine,
+											     m_vMessengerMessages[Index + 1].m_AuthorId.empty() ? m_vMessengerMessages[Index + 1].m_Author : m_vMessengerMessages[Index + 1].m_AuthorId,
+											     m_vMessengerMessages[Index + 1].m_Time, Global);
 		const bool ShowAvatar = !GroupedAfter;
 		const bool Sticker = Msg.m_Kind == "sticker" && !Msg.m_Deleted;
 		const bool Invite = Msg.m_Kind == "invite" && !Msg.m_Deleted;
 		const auto Translation = m_MessengerTranslations.find(Msg.m_Id);
 		const bool Translated = g_Config.m_ClReivMessengerTranslate && !Msg.m_Deleted &&
-			Translation != m_MessengerTranslations.end() && !Translation->second.empty() && Translation->second != Msg.m_Body;
+					Translation != m_MessengerTranslations.end() && !Translation->second.empty() && Translation->second != Msg.m_Body;
 		const std::string Display = Msg.m_Deleted ? std::string(Localize("Message deleted")) : (Translated ? Translation->second : Msg.m_Body);
 		if(Buttons.m_EmojiText != Display)
 		{
@@ -2591,7 +2605,8 @@ void CMenus::RenderReivMessenger(CUIRect View)
 		FormatTimestamp(Msg.m_Time, aMessageTime, sizeof(aMessageTime), aMessageDate, sizeof(aMessageDate));
 		FooterText += aMessageTime[0] ? aMessageTime : "--:--";
 		if(Msg.m_Mine && !Global)
-			FooterText += Msg.m_Failed ? " !" : Msg.m_Read ? " ✓✓" : " ✓";
+			FooterText += Msg.m_Failed ? " !" : Msg.m_Read ? " ✓✓" :
+									 " ✓";
 		const float MetaFooterW = Media ? 0.0f : TextRender()->TextWidth(FooterFont, FooterText.c_str()) + 1.0f;
 
 		const size_t ReactionCount = std::min(vReactionGroups.size(), std::size(Buttons.m_aReaction));
@@ -2622,12 +2637,13 @@ void CMenus::RenderReivMessenger(CUIRect View)
 		{
 			const float TextW = TextRender()->TextWidth(TextFont, Display.c_str()) + 1.0f;
 			const float QuoteW = ReplyH > 0.0f && !Msg.m_Quote.empty() ?
-				TextRender()->TextWidth(8.5f, Msg.m_Quote.c_str()) + TextRender()->TextWidth(8.5f, Msg.m_QuoteAuthor.c_str()) + 28.0f : 0.0f;
+						     TextRender()->TextWidth(8.5f, Msg.m_Quote.c_str()) + TextRender()->TextWidth(8.5f, Msg.m_QuoteAuthor.c_str()) + 28.0f :
+						     0.0f;
 			const float HeaderW = ShowAuthor ? TextRender()->TextWidth(10.0f, AuthorName(Msg)) + 20.0f : 0.0f;
 			NaturalW = std::max({TextW + 2.0f * Inset, QuoteW, HeaderW, MetaFooterW + 2.0f * Inset});
 			const float InlineW = TextW + MetaFooterW + FooterGap + 2.0f * Inset;
 			InlineFooter = AuthorH == 0.0f && ForwardH == 0.0f && ReplyH == 0.0f &&
-				Display.find('\n') == std::string::npos && InlineW <= MaxBubbleW;
+				       Display.find('\n') == std::string::npos && InlineW <= MaxBubbleW;
 			if(InlineFooter)
 				NaturalW = mix(std::max(NaturalW, InlineW), NaturalW, ReactionProgress);
 			ContentH = 14.0f;
@@ -2635,7 +2651,8 @@ void CMenus::RenderReivMessenger(CUIRect View)
 		const float ReactionMinW = ReactionContentW + MetaFooterW + 2.0f * Inset + (Media ? 0.0f : FooterGap);
 		const float BubbleW = std::clamp(std::max(NaturalW, ReactionMinW), Media ? 62.0f : 72.0f, MaxBubbleW);
 		const float FooterH = InlineFooter || Media ? (FooterRowH + 2.0f) * ReactionProgress : FooterRowH + 2.0f;
-		const float PaddingTop = Media ? 0.0f : InlineFooter ? 4.0f : 6.0f;
+		const float PaddingTop = Media ? 0.0f : InlineFooter ? 4.0f :
+								       6.0f;
 		const float PaddingBottom = Media ? 3.0f * ReactionProgress : 4.0f;
 
 		if(!Media && !Invite && EmojiCount > 0)
@@ -2694,7 +2711,8 @@ void CMenus::RenderReivMessenger(CUIRect View)
 			Graphics()->DrawCircle(AvatarCenter.x, AvatarCenter.y, 13.0f, 32);
 			Graphics()->QuadsEnd();
 			CTeeRenderInfo Avatar;
-			const char *pAvatarSkin = Msg.m_HasAppearance ? Msg.m_TeeSkin.c_str() : Msg.m_Mine && g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin : "default";
+			const char *pAvatarSkin = Msg.m_HasAppearance ? Msg.m_TeeSkin.c_str() : Msg.m_Mine && g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin :
+																	   "default";
 			Avatar.Apply(GameClient()->m_Skins.Find(pAvatarSkin));
 			if(Msg.m_HasAppearance)
 				Avatar.ApplyColors(Msg.m_TeeCustom, Msg.m_TeeBody, Msg.m_TeeFeet);
@@ -2702,7 +2720,9 @@ void CMenus::RenderReivMessenger(CUIRect View)
 				Avatar.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
 			Avatar.m_Size = 24.0f;
 			RenderTools()->RenderIdleTeeAtCenter(&Avatar, AvatarCenter, EMOTE_NORMAL, vec2(1.0f, 0.0f), Ui()->m_DrawOpacity);
-			const std::string ProfileId = !Msg.m_AuthorId.empty() ? Msg.m_AuthorId : Msg.m_Mine ? Sync.PublicId() : Global ? "" : m_MessengerPeer;
+			const std::string ProfileId = !Msg.m_AuthorId.empty() ? Msg.m_AuthorId : Msg.m_Mine ? Sync.PublicId() :
+											 Global             ? "" :
+													      m_MessengerPeer;
 			if(!ProfileId.empty() && Ui()->MouseInsideClip())
 			{
 				const CUIRect AvatarHit{AvatarCenter.x - 14.0f, AvatarCenter.y - 14.0f, 28.0f, 28.0f};
@@ -2736,12 +2756,13 @@ void CMenus::RenderReivMessenger(CUIRect View)
 		CUIRect Footer;
 
 		const bool Highlighted = (Msg.m_Id == m_MessengerHighlightId && Now < m_MessengerHighlightUntil) ||
-			(!m_MessengerSearch.empty() && std::find(vSearchMatches.begin(), vSearchMatches.end(), Msg.m_Id) != vSearchMatches.end());
+					 (!m_MessengerSearch.empty() && std::find(vSearchMatches.begin(), vSearchMatches.end(), Msg.m_Id) != vSearchMatches.end());
 
 		if(!Media || ReactionProgress > 0.01f)
 		{
 			const ColorRGBA Bg = Highlighted ? ReivStyle::BLUE.WithAlpha(0.38f) :
-					     Msg.m_Mine ? ReivStyle::SELECTION.WithAlpha(0.24f) : ReivStyle::SURFACE_LIGHT.WithAlpha(0.88f);
+					     Msg.m_Mine  ? ReivStyle::SELECTION.WithAlpha(0.24f) :
+							   ReivStyle::SURFACE_LIGHT.WithAlpha(0.88f);
 			int Corners = IGraphics::CORNER_ALL;
 			if(ShowAvatar)
 				Corners &= ~(Msg.m_Mine ? IGraphics::CORNER_BR : IGraphics::CORNER_BL);
@@ -2844,7 +2865,7 @@ void CMenus::RenderReivMessenger(CUIRect View)
 			std::string QuoteText;
 			if(Original != m_vMessengerMessages.end())
 				QuoteText = Original->m_Deleted ? Localize("Message deleted") :
-					std::string(AuthorName(*Original)) + ": " + (Original->m_Kind == "sticker" ? StickerPreviewText(Original->m_Body) : Original->m_Body);
+								  std::string(AuthorName(*Original)) + ": " + (Original->m_Kind == "sticker" ? StickerPreviewText(Original->m_Body) : Original->m_Body);
 			else if(Msg.m_QuoteDeleted)
 				QuoteText = Localize("Message deleted");
 			else if(!Msg.m_Quote.empty())
@@ -2906,7 +2927,7 @@ void CMenus::RenderReivMessenger(CUIRect View)
 				{
 					CTeeRenderInfo Info;
 					const char *pSkin = Msg.m_HasMeta && !Msg.m_TeeSkin.empty() ? Msg.m_TeeSkin.c_str() :
-						(Msg.m_Mine && g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin : "default");
+												      (Msg.m_Mine && g_Config.m_ClPlayerSkin[0] ? g_Config.m_ClPlayerSkin : "default");
 					Info.Apply(GameClient()->m_Skins.Find(pSkin));
 					if(Msg.m_HasMeta)
 						Info.ApplyColors(Msg.m_TeeCustom, Msg.m_TeeBody, Msg.m_TeeFeet);
@@ -2920,7 +2941,7 @@ void CMenus::RenderReivMessenger(CUIRect View)
 				{
 					CTeeRenderInfo Info;
 					const char *pSkin = Msg.m_HasMeta && !Msg.m_PetSkin.empty() ? Msg.m_PetSkin.c_str() :
-						(Msg.m_Mine && g_Config.m_ClReivPetSkin[0] ? g_Config.m_ClReivPetSkin : "twinbop");
+												      (Msg.m_Mine && g_Config.m_ClReivPetSkin[0] ? g_Config.m_ClReivPetSkin : "twinbop");
 					Info.Apply(GameClient()->m_Skins.Find(pSkin));
 					if(Msg.m_HasMeta)
 						Info.ApplyColors(Msg.m_PetCustom, Msg.m_PetBody, Msg.m_PetFeet);
@@ -2988,7 +3009,6 @@ void CMenus::RenderReivMessenger(CUIRect View)
 
 		if(!Media)
 			Label(Footer, FooterText.c_str(), FooterFont, Msg.m_Read && Msg.m_Mine ? ReivStyle::MINT : ReivStyle::MUTED, TEXTALIGN_MR);
-
 	}
 
 	// Track whether user is at the bottom of the scroll region

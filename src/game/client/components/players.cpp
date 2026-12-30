@@ -591,7 +591,6 @@ void CPlayers::RenderHook(
 		}
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteHookChain);
 		Graphics()->RenderQuadContainerAsSpriteMultiple(m_WeaponEmoteQuadContainerIndex, QuadOffset, HookChainCount, s_aHookChainRenderInfo);
-
 	}
 	Graphics()->QuadsSetRotation(0);
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -677,8 +676,7 @@ void CPlayers::RenderHookTimer(int ClientId, vec2 Position)
 		const float Width = g_Config.m_ClHookTimerLength * Scale;
 		const float Height = g_Config.m_ClHookTimerThickness * Scale;
 		const float FreezeScale = g_Config.m_ClFreezeTimerSize / 100.0f;
-		const float Y = Position.y + 32.0f + (g_Config.m_ClVanillaTimerBars ? 18.0f :
-			g_Config.m_ClFreezeTimerOffset + (g_Config.m_ClFreezeTimerThickness + g_Config.m_ClFreezeTimerFont) * FreezeScale + 3.0f);
+		const float Y = Position.y + 32.0f + (g_Config.m_ClVanillaTimerBars ? 18.0f : g_Config.m_ClFreezeTimerOffset + (g_Config.m_ClFreezeTimerThickness + g_Config.m_ClFreezeTimerFont) * FreezeScale + 3.0f);
 		if(g_Config.m_ClVanillaTimerBars)
 		{
 			GameClient()->m_FreezeBars.RenderFreezeBarPos(Position.x - 32.0f, Y, 64.0f, 16.0f, Fraction);
@@ -728,7 +726,7 @@ void CPlayers::RenderFreezeTimer(int ClientId, vec2 Position, float Alpha, float
 		return;
 	const bool Self = ClientId == GameClient()->m_aLocalIds[0] || ClientId == GameClient()->m_aLocalIds[1];
 	if(Self ? !g_Config.m_ClFreezeTimerSelf :
-		   !g_Config.m_ClFreezeTimerOthers || (g_Config.m_ClFreezeTimerTeam && GameClient()->IsOtherTeam(ClientId)))
+		  !g_Config.m_ClFreezeTimerOthers || (g_Config.m_ClFreezeTimerTeam && GameClient()->IsOtherTeam(ClientId)))
 		return;
 
 	const float Scale = g_Config.m_ClFreezeTimerSize / 100.0f;
@@ -1141,7 +1139,7 @@ void CPlayers::RenderPlayer(
 		auto &Visual = m_aVisual[ClientId];
 		const bool IdleEnabled = g_Config.m_ClReivIdle && !(g_Config.m_ClReivFocus && g_Config.m_ClReivFocusEffects);
 		const bool Activity = !Visual.m_IdleSince || InAir || !Stationary || distance(Visual.m_LastMotion, Position) > 2.0f ||
-			Player.m_AttackTick != Visual.m_AttackTick || std::abs(Player.m_Angle - Visual.m_Angle) > 8 || Player.m_HookState != HOOK_IDLE;
+				      Player.m_AttackTick != Visual.m_AttackTick || std::abs(Player.m_Angle - Visual.m_Angle) > 8 || Player.m_HookState != HOOK_IDLE;
 		if(!IdleEnabled || Activity)
 		{
 			Visual.m_IdleSince = IdleEnabled ? Now : 0;
@@ -1213,7 +1211,8 @@ void CPlayers::RenderPlayer(
 		const float Strength = g_Config.m_ClReivElasticStrength / 100.0f;
 		const int SinceLanding = Client()->GameTick(g_Config.m_ClDummy) - m_aLastLandingTick[ClientId];
 		const float Landing = m_aLastLandingTick[ClientId] > 0 && SinceLanding >= 0 ?
-			std::max(0.0f, 0.4f - SinceLanding * 2.0f / Client()->GameTickSpeed()) : 0.0f;
+					      std::max(0.0f, 0.4f - SinceLanding * 2.0f / Client()->GameTickSpeed()) :
+					      0.0f;
 		const float Vertical = (InAir ? std::clamp(std::abs(Vel.y) / 18.0f, 0.0f, 0.30f) : 0.0f) - Landing;
 		const float Horizontal = std::clamp(std::abs(Player.m_VelX - Prev.m_VelX) / 6000.0f, 0.0f, 0.25f);
 		auto &Visual = m_aVisual[ClientId];
@@ -1393,7 +1392,7 @@ void CPlayers::OnRender()
 			}
 		};
 		const bool NinjaWeapon = GameClient()->m_aClients[i].m_RenderCur.m_Weapon == WEAPON_NINJA &&
-			(!Frozen || (GameClient()->m_Snap.m_aCharacters[i].m_ExtendedData.m_Flags & CHARACTERFLAG_WEAPON_NINJA));
+					 (!Frozen || (GameClient()->m_Snap.m_aCharacters[i].m_ExtendedData.m_Flags & CHARACTERFLAG_WEAPON_NINJA));
 		if(g_Config.m_ClShowNinja && NinjaWeapon)
 			ApplyNinjaSkin();
 
@@ -1530,7 +1529,7 @@ void CPlayers::RenderDecorations(const CScreenRect &Screen, int64_t Now, int Id,
 
 	const float Fade = Controlled ? 1.0f : 1.0f - (Now - Visual.m_TrailStoppedAt) / Lifetime;
 	const float Alpha = Fade * g_Config.m_ClReivTrailsAlpha / 100.0f *
-		(GameClient()->IsOtherTeam(Id) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f);
+			    (GameClient()->IsOtherTeam(Id) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f);
 	const auto Start = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClReivTrailColor));
 	const auto End = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClReivTrailEndColor));
 	struct SRibbonPoint
@@ -1564,7 +1563,8 @@ void CPlayers::RenderDecorations(const CScreenRect &Screen, int64_t Now, int Id,
 		const float Phase = static_cast<float>(Point.m_Time % (37 * time_freq())) / time_freq() * 8.0f;
 		const float Drift = Smoke ? 15.0f * Age : 0.0f;
 		const vec2 At = Point.m_Pos + vec2(std::sin(Phase) * Size * 0.42f, -Drift);
-		const float Radius = Size * (Smoke ? 1.40f + Age * 0.85f : Stars ? 0.67f + 0.40f * std::abs(std::sin(Phase)) : 0.45f);
+		const float Radius = Size * (Smoke ? 1.40f + Age * 0.85f : Stars ? 0.67f + 0.40f * std::abs(std::sin(Phase)) :
+										   0.45f);
 		Graphics()->SetColor(Color);
 		Graphics()->QuadsSetRotation(Smoke || Stars ? Phase : 0.0f);
 		const IGraphics::CQuadItem Item(At.x - Radius, At.y - Radius, Radius * 2.0f, Radius * 2.0f);

@@ -1,9 +1,9 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "lineinput.h"
-#include "ui_animation.h"
 
 #include "ui.h"
+#include "ui_animation.h"
 
 #include <base/dbg.h>
 #include <base/mem.h>
@@ -90,7 +90,8 @@ void CLineInput::SetRange(const char *pString, size_t Begin, size_t End)
 		}
 		m_vTypedGlyphs.erase(std::remove_if(m_vTypedGlyphs.begin(), m_vTypedGlyphs.end(), [&](const auto &Glyph) {
 			return Glyph.m_Offset >= Begin && Glyph.m_Offset < RemovedEnd;
-		}), m_vTypedGlyphs.end());
+		}),
+			m_vTypedGlyphs.end());
 		for(auto &Glyph : m_vTypedGlyphs)
 			if(Glyph.m_Offset >= RemovedEnd)
 				Glyph.m_Offset = Glyph.m_Offset - RemovedCharSize + AddedCharSize;
@@ -503,7 +504,8 @@ STextBoundingBox CLineInput::Render(const CUIRect *pRect, float FontSize, int Al
 		const auto Now = time_get_nanoseconds();
 		m_vTypedGlyphs.erase(std::remove_if(m_vTypedGlyphs.begin(), m_vTypedGlyphs.end(), [&](const auto &Glyph) {
 			return UiAnimation::Progress((Now - Glyph.m_InsertedAt), Duration) >= 1.0f || Glyph.m_Offset >= m_Len;
-		}), m_vTypedGlyphs.end());
+		}),
+			m_vTypedGlyphs.end());
 		if(!HasComposition && vColorSplits.empty() && !IsHidden())
 		{
 			for(const auto &Glyph : m_vTypedGlyphs)

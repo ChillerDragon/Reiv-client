@@ -190,7 +190,7 @@ void CEmoticon::OnRender()
 		m_SelectedEyeEmote = (int)(std::fmod(angle(m_SelectorMouse) + 2 * pi + pi / (int)NUM_EMOTES, 2 * pi) / (2 * pi) * (float)NUM_EMOTES);
 
 	const bool Repeat = m_Active && g_Config.m_ClEmoteWheelRepeat && m_SelectedEmote >= 0 &&
-		Client()->State() == IClient::STATE_ONLINE && Input()->KeyIsPressed(KEY_E);
+			    Client()->State() == IClient::STATE_ONLINE && Input()->KeyIsPressed(KEY_E);
 	if(Repeat)
 	{
 		m_RepeatCooldown -= Client()->RenderFrameTime();

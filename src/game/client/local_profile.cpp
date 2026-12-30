@@ -2,17 +2,17 @@
 
 #include "local_profile.h"
 
-#include <base/str.h>
 #include <base/fs.h>
+#include <base/str.h>
 #include <base/time.h>
 
-#include <engine/storage.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
 
 #include <algorithm>
 #include <chrono>
-#include <ctime>
 #include <cstddef>
+#include <ctime>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -21,10 +21,9 @@
 #include <base/io.h>
 #include <base/secure.h>
 
-#include <windows.h>
-
 #include <bcrypt.h>
 #include <wincrypt.h>
+#include <windows.h>
 
 #include <array>
 #include <cstring>
@@ -171,7 +170,7 @@ namespace
 		const HMODULE Bcrypt = GetModuleHandleW(L"bcrypt.dll");
 		const auto pDerive = Bcrypt ? reinterpret_cast<FPbkdf2>(GetProcAddress(Bcrypt, "BCryptDeriveKeyPBKDF2")) : nullptr;
 		const bool Derived = pDerive && pDerive(Pbkdf.m_Handle, reinterpret_cast<PUCHAR>(const_cast<char *>(pPassword)), PasswordSize,
-					     Backup.m_Salt.data(), Backup.m_Salt.size(), 600000, aSecret.data(), aSecret.size(), 0) >= 0;
+							Backup.m_Salt.data(), Backup.m_Salt.size(), 600000, aSecret.data(), aSecret.size(), 0) >= 0;
 		SKey Key;
 		const bool KeyOk = Derived && BCryptGenerateSymmetricKey(Aes.m_Handle, &Key.m_Handle, nullptr, 0, aSecret.data(), aSecret.size(), 0) >= 0;
 		SecureZeroMemory(aSecret.data(), aSecret.size());

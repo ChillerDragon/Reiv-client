@@ -5,8 +5,10 @@
 class CFreezeBars : public CComponent
 {
 	void RenderFreezeBar(int ClientId);
+
 public:
 	void RenderFreezeBarPos(float x, float y, float Width, float Height, float Progress, float Alpha = 1.0f);
+
 private:
 	bool IsPlayerInfoAvailable(int ClientId) const;
 

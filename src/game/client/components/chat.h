@@ -31,7 +31,6 @@ class CChat : public CComponent
 	static constexpr float CHAT_HEIGHT_MIN = 50.0f;
 	static constexpr float CHAT_FONTSIZE_WIDTH_RATIO = 2.5f;
 
-
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
 	struct SBubble
 	{

@@ -135,10 +135,14 @@ void CMapLayers::CacheTileOutlines()
 				if(!(Types & Mask))
 					continue;
 				unsigned char Outer = 0;
-				if(X == 0 || !(vTypes[Index - 1] & Mask)) Outer |= 1u;
-				if(X == Width - 1 || !(vTypes[Index + 1] & Mask)) Outer |= 2u;
-				if(Y == 0 || !(vTypes[Index - Width] & Mask)) Outer |= 4u;
-				if(Y == Height - 1 || !(vTypes[Index + Width] & Mask)) Outer |= 8u;
+				if(X == 0 || !(vTypes[Index - 1] & Mask))
+					Outer |= 1u;
+				if(X == Width - 1 || !(vTypes[Index + 1] & Mask))
+					Outer |= 2u;
+				if(Y == 0 || !(vTypes[Index - Width] & Mask))
+					Outer |= 4u;
+				if(Y == Height - 1 || !(vTypes[Index + Width] & Mask))
+					Outer |= 8u;
 				m_aOutlineTiles[Type].push_back({X, Y, Outer});
 			}
 		}
@@ -207,10 +211,14 @@ void CMapLayers::RenderTileOutlines()
 			const float Bottom = (Edges & 8u) ? Width : 0.0f;
 			IGraphics::CQuadItem aQuads[4];
 			int Count = 0;
-			if(Top) aQuads[Count++] = {X, Y, TileSize, Top};
-			if(Bottom) aQuads[Count++] = {X, Y + TileSize - Bottom, TileSize, Bottom};
-			if(Edges & 1u) aQuads[Count++] = {X, Y + Top, Width, TileSize - Top - Bottom};
-			if(Edges & 2u) aQuads[Count++] = {X + TileSize - Width, Y + Top, Width, TileSize - Top - Bottom};
+			if(Top)
+				aQuads[Count++] = {X, Y, TileSize, Top};
+			if(Bottom)
+				aQuads[Count++] = {X, Y + TileSize - Bottom, TileSize, Bottom};
+			if(Edges & 1u)
+				aQuads[Count++] = {X, Y + Top, Width, TileSize - Top - Bottom};
+			if(Edges & 2u)
+				aQuads[Count++] = {X + TileSize - Width, Y + Top, Width, TileSize - Top - Bottom};
 			if(Count)
 				Graphics()->QuadsDrawTL(aQuads, Count);
 			++It;

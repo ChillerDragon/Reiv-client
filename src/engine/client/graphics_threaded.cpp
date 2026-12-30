@@ -1,4 +1,5 @@
 #include "ui_layer.h"
+
 #include <game/version.h>
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
@@ -7,8 +8,8 @@
 
 #include <base/dbg.h>
 #include <base/detect.h>
-#include <base/io.h>
 #include <base/hash.h>
+#include <base/io.h>
 #include <base/log.h>
 #include <base/mem.h>
 #include <base/str.h>
@@ -583,63 +584,63 @@ static SWarning FormatPngliteIncompatibilityWarning(int PngliteIncompatible, con
 
 namespace
 {
-constexpr unsigned MAX_CACHED_PNG_SIZE = 4 * 1024 * 1024;
+	constexpr unsigned MAX_CACHED_PNG_SIZE = 4 * 1024 * 1024;
 
-// Cache only the fixed startup atlases, keeping disk usage independent of custom assets.
-bool CacheStartupAtlas(const char *pFilename)
-{
-	static constexpr const char *apAtlases[] = {"game.png", "particles.png", "emoticons.png", "hud.png",
-		"extras.png", "gui_buttons.png", "gui_icons.png", "gui_cursor.png", "gui_logo.png"};
-	for(const auto *pAtlas : apAtlases)
-		if(str_comp(pFilename, pAtlas) == 0)
-			return true;
-	return false;
-}
-
-struct CStartupAtlasCacheHeader
-{
-	SHA256_DIGEST m_SourceHash;
-	SHA256_DIGEST m_PixelHash;
-	uint32_t m_Width;
-	uint32_t m_Height;
-	uint32_t m_Format;
-	int32_t m_PngliteIncompatible;
-};
-
-unsigned CachedAtlasBytes(const CStartupAtlasCacheHeader &Header)
-{
-	if(Header.m_Width == 0 || Header.m_Width > 2048 || Header.m_Height == 0 ||
-		Header.m_Height > 2048 || Header.m_Format > CImageInfo::FORMAT_RA)
-		return 0;
-	const size_t Bytes = Header.m_Width * Header.m_Height *
-		CImageInfo::PixelSize(static_cast<CImageInfo::EImageFormat>(Header.m_Format));
-	return Bytes <= MAX_CACHED_PNG_SIZE ? static_cast<unsigned>(Bytes) : 0;
-}
-
-bool ReadStartupAtlas(IStorage *pStorage, const char *pPath, SHA256_DIGEST SourceHash, CImageInfo &Image, int &PngliteIncompatible)
-{
-	IOHANDLE File = pStorage->OpenFile(pPath, IOFLAG_READ, IStorage::TYPE_SAVE);
-	if(!File)
-		return false;
-	CStartupAtlasCacheHeader Header{};
-	const bool ValidHeader = io_read(File, &Header, sizeof(Header)) == sizeof(Header);
-	const unsigned Bytes = ValidHeader && Header.m_SourceHash == SourceHash ? CachedAtlasBytes(Header) : 0;
-	bool Valid = false;
-	if(Bytes && io_length(File) == static_cast<int64_t>(sizeof(Header)) + Bytes)
+	// Cache only the fixed startup atlases, keeping disk usage independent of custom assets.
+	bool CacheStartupAtlas(const char *pFilename)
 	{
-		Image.m_Width = Header.m_Width;
-		Image.m_Height = Header.m_Height;
-		Image.m_Format = static_cast<CImageInfo::EImageFormat>(Header.m_Format);
-		Image.Allocate();
-		Valid = io_read(File, Image.m_pData, Bytes) == Bytes && sha256(Image.m_pData, Bytes) == Header.m_PixelHash;
-		if(!Valid)
-			Image.Free();
+		static constexpr const char *apAtlases[] = {"game.png", "particles.png", "emoticons.png", "hud.png",
+			"extras.png", "gui_buttons.png", "gui_icons.png", "gui_cursor.png", "gui_logo.png"};
+		for(const auto *pAtlas : apAtlases)
+			if(str_comp(pFilename, pAtlas) == 0)
+				return true;
+		return false;
 	}
-	io_close(File);
-	if(Valid)
-		PngliteIncompatible = Header.m_PngliteIncompatible;
-	return Valid;
-}
+
+	struct CStartupAtlasCacheHeader
+	{
+		SHA256_DIGEST m_SourceHash;
+		SHA256_DIGEST m_PixelHash;
+		uint32_t m_Width;
+		uint32_t m_Height;
+		uint32_t m_Format;
+		int32_t m_PngliteIncompatible;
+	};
+
+	unsigned CachedAtlasBytes(const CStartupAtlasCacheHeader &Header)
+	{
+		if(Header.m_Width == 0 || Header.m_Width > 2048 || Header.m_Height == 0 ||
+			Header.m_Height > 2048 || Header.m_Format > CImageInfo::FORMAT_RA)
+			return 0;
+		const size_t Bytes = Header.m_Width * Header.m_Height *
+				     CImageInfo::PixelSize(static_cast<CImageInfo::EImageFormat>(Header.m_Format));
+		return Bytes <= MAX_CACHED_PNG_SIZE ? static_cast<unsigned>(Bytes) : 0;
+	}
+
+	bool ReadStartupAtlas(IStorage *pStorage, const char *pPath, SHA256_DIGEST SourceHash, CImageInfo &Image, int &PngliteIncompatible)
+	{
+		IOHANDLE File = pStorage->OpenFile(pPath, IOFLAG_READ, IStorage::TYPE_SAVE);
+		if(!File)
+			return false;
+		CStartupAtlasCacheHeader Header{};
+		const bool ValidHeader = io_read(File, &Header, sizeof(Header)) == sizeof(Header);
+		const unsigned Bytes = ValidHeader && Header.m_SourceHash == SourceHash ? CachedAtlasBytes(Header) : 0;
+		bool Valid = false;
+		if(Bytes && io_length(File) == static_cast<int64_t>(sizeof(Header)) + Bytes)
+		{
+			Image.m_Width = Header.m_Width;
+			Image.m_Height = Header.m_Height;
+			Image.m_Format = static_cast<CImageInfo::EImageFormat>(Header.m_Format);
+			Image.Allocate();
+			Valid = io_read(File, Image.m_pData, Bytes) == Bytes && sha256(Image.m_pData, Bytes) == Header.m_PixelHash;
+			if(!Valid)
+				Image.Free();
+		}
+		io_close(File);
+		if(Valid)
+			PngliteIncompatible = Header.m_PngliteIncompatible;
+		return Valid;
+	}
 }
 
 bool CGraphics_Threaded::LoadPng(CImageInfo &Image, const char *pFilename, int StorageType)

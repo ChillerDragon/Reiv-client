@@ -1,8 +1,9 @@
 #ifndef GAME_CLIENT_LOCAL_PROFILE_H
 #define GAME_CLIENT_LOCAL_PROFILE_H
 
-#include <base/hash.h>
 #include "reiv_sync.h"
+
+#include <base/hash.h>
 
 #include <cstdint>
 
@@ -10,10 +11,29 @@ class IStorage;
 
 class CLocalProfile
 {
-	public:
-	enum EMode { FNG, DDRACE, BLOCK, OTHER, GORES, PVP, NUM_MODES };
+public:
+	enum EMode
+	{
+		FNG,
+		DDRACE,
+		BLOCK,
+		OTHER,
+		GORES,
+		PVP,
+		NUM_MODES
+	};
 	static EMode ClassifyMode(const char *pGameType, const char *pCommunity);
-	enum ESpike { GOLD, GREEN, RED, BLUE, PURPLE, NORMAL, UNKNOWN, NUM_SPIKES };
+	enum ESpike
+	{
+		GOLD,
+		GREEN,
+		RED,
+		BLUE,
+		PURPLE,
+		NORMAL,
+		UNKNOWN,
+		NUM_SPIKES
+	};
 	struct SDailyStats
 	{
 		int64_t m_Day = 0;
@@ -119,7 +139,11 @@ public:
 	void RecordLaserShot();
 	void RecordLaserHit();
 	void RecordChatMessage();
-	void ResetCombat() { ResetKillStreak(); m_LifeStarted = 0; }
+	void ResetCombat()
+	{
+		ResetKillStreak();
+		m_LifeStarted = 0;
+	}
 	int64_t HistoryStart() const { return m_Stats.m_HistoryStart; }
 	int64_t CreatedAt() const { return m_Stats.m_CreatedAt; }
 	uint64_t ModeSeconds(EMode Mode) const { return Mode < GORES ? m_Stats.m_aModeSeconds[Mode] : m_Stats.m_aAdditionalModeSeconds[Mode - GORES]; }
@@ -129,7 +153,11 @@ public:
 	uint64_t ChatMessages() const { return m_Stats.m_ChatMessages; }
 	void RecordKill(bool Kill, bool Death);
 	void RecordFngSpikeKill(ESpike Spike);
-	void ResetKillStreak() { m_CurrentStreak = m_CurrentMultiKill = 0; m_LastKillAt = 0; }
+	void ResetKillStreak()
+	{
+		m_CurrentStreak = m_CurrentMultiKill = 0;
+		m_LastKillAt = 0;
+	}
 	uint64_t CurrentKillStreak(EMode Mode) const { return m_Mode == Mode ? m_CurrentStreak : 0; }
 	uint64_t FngSpikeKills(ESpike Spike) const { return m_Stats.m_aFngSpikeKills[Spike]; }
 	void SaveStats(IStorage *pStorage);

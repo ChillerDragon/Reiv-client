@@ -7,6 +7,7 @@
 #include <engine/console.h>
 
 #include <generated/protocol.h>
+
 #include <game/client/component.h>
 #include <game/client/ui.h>
 

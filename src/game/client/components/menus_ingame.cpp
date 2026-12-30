@@ -4,18 +4,15 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "ghost.h"
 #include "menus.h"
-
-#include <game/client/reiv_bay.h>
-#include <game/client/reiv_style.h>
 #include "motd.h"
 #include "voting.h"
 
 #include <base/color.h>
 #include <base/dbg.h>
-#include <base/math.h>
-#include <base/mem.h>
 #include <base/hash.h>
 #include <base/io.h>
+#include <base/math.h>
+#include <base/mem.h>
 #include <base/str.h>
 #include <base/time.h>
 
@@ -26,8 +23,8 @@
 #include <engine/friends.h>
 #include <engine/ghost.h>
 #include <engine/graphics.h>
-#include <engine/keys.h>
 #include <engine/http.h>
+#include <engine/keys.h>
 #include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
 #include <engine/shared/localization.h>
@@ -41,6 +38,8 @@
 #include <game/client/components/countryflags.h>
 #include <game/client/components/touch_controls.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_scrollregion.h>
@@ -237,7 +236,10 @@ void CMenus::RenderGame(CUIRect MainView)
 			static CButtonContainer s_KillButton;
 			static int64_t s_HoldStart = 0;
 			const bool Hold = g_Config.m_ClResetGuard == 2;
-			if(Action(&s_KillButton, Reiv && !Hold ? Localize("Respawn") : Hold ? Localize("Hold to kill") : Localize("Kill"), 0, &Button, "\uF2F9") && !Hold && GameClient()->RequestReset())
+			if(Action(&s_KillButton, Reiv && !Hold ? Localize("Respawn") : Hold ? Localize("Hold to kill") :
+											      Localize("Kill"),
+				   0, &Button, "\uF2F9") &&
+				!Hold && GameClient()->RequestReset())
 				SetActive(false);
 			if(Hold && Ui()->CheckActiveItem(&s_KillButton) && Ui()->MouseHovered(&Button) && Ui()->MouseButton(0))
 			{
@@ -259,7 +261,9 @@ void CMenus::RenderGame(CUIRect MainView)
 	{
 		if(GameClient()->m_Snap.m_pLocalInfo->m_Team != TEAM_SPECTATORS || Paused || Spec)
 		{
-			ButtonBar.VSplitLeft(Reiv ? ((!Paused && !Spec) ? 82.0f : 124.0f) * ActionScale : (!Paused && !Spec) ? 65.0f : 120.0f, &Button, &ButtonBar);
+			ButtonBar.VSplitLeft(Reiv ? ((!Paused && !Spec) ? 82.0f : 124.0f) * ActionScale : (!Paused && !Spec) ? 65.0f :
+															       120.0f,
+				&Button, &ButtonBar);
 			ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 
 			static CButtonContainer s_PauseButton;
@@ -1239,75 +1243,75 @@ void CMenus::RenderInGameNetwork(CUIRect MainView)
 		CUIRect TabBar;
 		MainView.HSplitTop(24.0f, &TabBar, &MainView);
 
-	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+		TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
 
-	TabBar.VSplitLeft(75.0f, &Button, &TabBar);
-	static CButtonContainer s_InternetButton;
-	if(DoButton_MenuTab(&s_InternetButton, FontIcon::EARTH_AMERICAS, g_Config.m_UiPage == PAGE_INTERNET, &Button, IGraphics::CORNER_NONE))
-	{
-		NewPage = PAGE_INTERNET;
-	}
-	Ui()->DoToolTip(&s_InternetButton, &Button, Localize("Internet"));
-
-	TabBar.VSplitLeft(75.0f, &Button, &TabBar);
-	static CButtonContainer s_LanButton;
-	if(DoButton_MenuTab(&s_LanButton, FontIcon::NETWORK_WIRED, g_Config.m_UiPage == PAGE_LAN, &Button, IGraphics::CORNER_NONE))
-	{
-		NewPage = PAGE_LAN;
-	}
-	Ui()->DoToolTip(&s_LanButton, &Button, Localize("LAN"));
-
-	TabBar.VSplitLeft(75.0f, &Button, &TabBar);
-	static CButtonContainer s_FavoritesButton;
-	if(DoButton_MenuTab(&s_FavoritesButton, FontIcon::STAR, g_Config.m_UiPage == PAGE_FAVORITES, &Button, IGraphics::CORNER_NONE))
-	{
-		NewPage = PAGE_FAVORITES;
-	}
-	Ui()->DoToolTip(&s_FavoritesButton, &Button, Localize("Favorites"));
-
-	const std::vector<const CCommunity *> vpFavoriteCommunities = ServerBrowser()->FavoriteCommunities();
-	const int MaxPage = PAGE_FAVORITES + vpFavoriteCommunities.size();
-	if(
-		!Ui()->IsPopupOpen() &&
-		CLineInput::GetActiveInput() == nullptr &&
-		(g_Config.m_UiPage >= PAGE_INTERNET && g_Config.m_UiPage <= MaxPage) &&
-		(m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5))
-	{
-		if(Input()->KeyPress(KEY_RIGHT))
-		{
-			NewPage = g_Config.m_UiPage + 1;
-			if(NewPage > MaxPage)
-				NewPage = PAGE_INTERNET;
-		}
-		if(Input()->KeyPress(KEY_LEFT))
-		{
-			NewPage = g_Config.m_UiPage - 1;
-			if(NewPage < PAGE_INTERNET)
-				NewPage = MaxPage;
-		}
-	}
-
-	size_t FavoriteCommunityIndex = 0;
-	static CButtonContainer s_aFavoriteCommunityButtons[5];
-	static_assert(std::size(s_aFavoriteCommunityButtons) == (size_t)PAGE_FAVORITE_COMMUNITY_5 - PAGE_FAVORITE_COMMUNITY_1 + 1);
-	for(const CCommunity *pCommunity : vpFavoriteCommunities)
-	{
 		TabBar.VSplitLeft(75.0f, &Button, &TabBar);
-		const int Page = PAGE_FAVORITE_COMMUNITY_1 + FavoriteCommunityIndex;
-		if(DoButton_MenuTab(&s_aFavoriteCommunityButtons[FavoriteCommunityIndex], FontIcon::ELLIPSIS, g_Config.m_UiPage == Page, &Button, IGraphics::CORNER_NONE, nullptr, nullptr, nullptr, nullptr, 10.0f, m_CommunityIcons.Find(pCommunity->Id())))
+		static CButtonContainer s_InternetButton;
+		if(DoButton_MenuTab(&s_InternetButton, FontIcon::EARTH_AMERICAS, g_Config.m_UiPage == PAGE_INTERNET, &Button, IGraphics::CORNER_NONE))
 		{
-			NewPage = Page;
+			NewPage = PAGE_INTERNET;
 		}
-		Ui()->DoToolTip(&s_aFavoriteCommunityButtons[FavoriteCommunityIndex], &Button, pCommunity->Name());
+		Ui()->DoToolTip(&s_InternetButton, &Button, Localize("Internet"));
 
-		++FavoriteCommunityIndex;
-		if(FavoriteCommunityIndex >= std::size(s_aFavoriteCommunityButtons))
-			break;
-	}
+		TabBar.VSplitLeft(75.0f, &Button, &TabBar);
+		static CButtonContainer s_LanButton;
+		if(DoButton_MenuTab(&s_LanButton, FontIcon::NETWORK_WIRED, g_Config.m_UiPage == PAGE_LAN, &Button, IGraphics::CORNER_NONE))
+		{
+			NewPage = PAGE_LAN;
+		}
+		Ui()->DoToolTip(&s_LanButton, &Button, Localize("LAN"));
 
-	TextRender()->SetRenderFlags(0);
-	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+		TabBar.VSplitLeft(75.0f, &Button, &TabBar);
+		static CButtonContainer s_FavoritesButton;
+		if(DoButton_MenuTab(&s_FavoritesButton, FontIcon::STAR, g_Config.m_UiPage == PAGE_FAVORITES, &Button, IGraphics::CORNER_NONE))
+		{
+			NewPage = PAGE_FAVORITES;
+		}
+		Ui()->DoToolTip(&s_FavoritesButton, &Button, Localize("Favorites"));
+
+		const std::vector<const CCommunity *> vpFavoriteCommunities = ServerBrowser()->FavoriteCommunities();
+		const int MaxPage = PAGE_FAVORITES + vpFavoriteCommunities.size();
+		if(
+			!Ui()->IsPopupOpen() &&
+			CLineInput::GetActiveInput() == nullptr &&
+			(g_Config.m_UiPage >= PAGE_INTERNET && g_Config.m_UiPage <= MaxPage) &&
+			(m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_FAVORITE_COMMUNITY_5))
+		{
+			if(Input()->KeyPress(KEY_RIGHT))
+			{
+				NewPage = g_Config.m_UiPage + 1;
+				if(NewPage > MaxPage)
+					NewPage = PAGE_INTERNET;
+			}
+			if(Input()->KeyPress(KEY_LEFT))
+			{
+				NewPage = g_Config.m_UiPage - 1;
+				if(NewPage < PAGE_INTERNET)
+					NewPage = MaxPage;
+			}
+		}
+
+		size_t FavoriteCommunityIndex = 0;
+		static CButtonContainer s_aFavoriteCommunityButtons[5];
+		static_assert(std::size(s_aFavoriteCommunityButtons) == (size_t)PAGE_FAVORITE_COMMUNITY_5 - PAGE_FAVORITE_COMMUNITY_1 + 1);
+		for(const CCommunity *pCommunity : vpFavoriteCommunities)
+		{
+			TabBar.VSplitLeft(75.0f, &Button, &TabBar);
+			const int Page = PAGE_FAVORITE_COMMUNITY_1 + FavoriteCommunityIndex;
+			if(DoButton_MenuTab(&s_aFavoriteCommunityButtons[FavoriteCommunityIndex], FontIcon::ELLIPSIS, g_Config.m_UiPage == Page, &Button, IGraphics::CORNER_NONE, nullptr, nullptr, nullptr, nullptr, 10.0f, m_CommunityIcons.Find(pCommunity->Id())))
+			{
+				NewPage = Page;
+			}
+			Ui()->DoToolTip(&s_aFavoriteCommunityButtons[FavoriteCommunityIndex], &Button, pCommunity->Name());
+
+			++FavoriteCommunityIndex;
+			if(FavoriteCommunityIndex >= std::size(s_aFavoriteCommunityButtons))
+				break;
+		}
+
+		TextRender()->SetRenderFlags(0);
+		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 	}
 
 	if(NewPage != g_Config.m_UiPage)

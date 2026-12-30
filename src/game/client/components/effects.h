@@ -4,11 +4,13 @@
 #define GAME_CLIENT_COMPONENTS_EFFECTS_H
 
 #include <base/vmath.h>
-#include <vector>
-#include <array>
+
+#include <engine/graphics.h>
 
 #include <game/client/component.h>
-#include <engine/graphics.h>
+
+#include <array>
+#include <vector>
 
 class CEffects : public CComponent
 {
@@ -31,7 +33,12 @@ private:
 		float m_Age;
 	};
 	std::vector<SJumpRing> m_vJumpRings;
-	struct SFluidWave { vec2 m_Pos{}; int64_t m_At = 0; float m_Alpha = 0.0f; };
+	struct SFluidWave
+	{
+		vec2 m_Pos{};
+		int64_t m_At = 0;
+		float m_Alpha = 0.0f;
+	};
 	std::array<SFluidWave, 24> m_aFluidWaves{};
 	size_t m_NextWave = 0;
 	struct SWeatherParticle
@@ -65,7 +72,14 @@ public:
 	void HammerHit(vec2 Pos, float Alpha, float Volume);
 	void AirJump(vec2 Pos, float Alpha, float Volume);
 	void RenderJumpRings();
-	void OnReset() override { m_vJumpRings.clear(); m_aFluidWaves = {}; m_vWeather.clear(); m_vWeatherGround.clear(); m_WeatherAccumulator = 0.0f; }
+	void OnReset() override
+	{
+		m_vJumpRings.clear();
+		m_aFluidWaves = {};
+		m_vWeather.clear();
+		m_vWeatherGround.clear();
+		m_WeatherAccumulator = 0.0f;
+	}
 	void FluidWave(vec2 Pos, float Alpha);
 	void RenderAtmosphere();
 	void RenderWeather(bool Foreground);

@@ -4,10 +4,6 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "scoreboard.h"
 
-#include <game/client/reiv_war.h>
-#include <game/client/reiv_bay.h>
-#include <game/client/reiv_style.h>
-
 #include <base/dbg.h>
 #include <base/io.h>
 #include <base/time.h>
@@ -17,8 +13,8 @@
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
-#include <engine/textrender.h>
 #include <engine/storage.h>
+#include <engine/textrender.h>
 
 #include <generated/client_data7.h>
 #include <generated/protocol.h>
@@ -28,6 +24,9 @@
 #include <game/client/components/motd.h>
 #include <game/client/components/statboard.h>
 #include <game/client/gameclient.h>
+#include <game/client/reiv_bay.h>
+#include <game/client/reiv_style.h>
+#include <game/client/reiv_war.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
 
@@ -38,13 +37,13 @@
 
 namespace
 {
-struct CImportedWarEntry
-{
-	std::string m_Group;
-	std::string m_Name;
-	std::string m_Clan;
-	std::string m_Reason;
-};
+	struct CImportedWarEntry
+	{
+		std::string m_Group;
+		std::string m_Name;
+		std::string m_Clan;
+		std::string m_Reason;
+	};
 
 }
 std::optional<ColorRGBA> ReivWar::Color(IStorage *pStorage, const char *pName, const char *pClan)
@@ -888,8 +887,8 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 
 			// background so it's easy to find the local player or the followed one in spectator mode
 			const bool HighlightLocal = (!GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_Local) ||
-				(GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && pInfo->m_Local) ||
-				(GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_ClientId == GameClient()->m_Snap.m_SpecInfo.m_SpectatorId);
+						    (GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && pInfo->m_Local) ||
+						    (GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_ClientId == GameClient()->m_Snap.m_SpecInfo.m_SpectatorId);
 
 			const CGameClient::CClientData &ClientData = GameClient()->m_aClients[pInfo->m_ClientId];
 			CPlayerElement &Player = m_aPlayers[pInfo->m_ClientId];
@@ -908,9 +907,8 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 
 					Ui()->DoPopupMenu(&m_ScoreboardPopupContext, Ui()->MouseX(), Ui()->MouseY(), g_Config.m_ClReivMenus ? 218.0f : POPUP_WIDTH,
 						g_Config.m_ClReivMenus ? (m_ScoreboardPopupContext.m_IsLocal ? 69.0f : 218.0f) : (m_ScoreboardPopupContext.m_IsLocal ? 53.5f : 166.0f), &m_ScoreboardPopupContext, CScoreboardPopupContext::Render,
-					{IGraphics::CORNER_ALL, ReivStyle::TEXT.WithAlpha(0.15f), ReivStyle::Bay::Surface, true});
+						{IGraphics::CORNER_ALL, ReivStyle::TEXT.WithAlpha(0.15f), ReivStyle::Bay::Surface, true});
 				}
-
 			}
 
 			const bool Selected = m_MouseUnlocked && Ui()->IsPopupOpen(&m_ScoreboardPopupContext) && m_ScoreboardPopupContext.m_ClientId == pInfo->m_ClientId;
@@ -930,7 +928,8 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				}
 				if(Selection > 0 || HoverAmount > 0)
 					Fill.Draw(ReivStyle::MixColor(ReivStyle::TEXT.WithAlpha(0.09f), ColorRGBA(0x29404F), Selection)
-						.WithMultipliedAlpha(std::max(Selection, HoverAmount)), IGraphics::CORNER_ALL, std::min(ReivStyle::Bay::Small, Fill.h * 0.35f));
+							  .WithMultipliedAlpha(std::max(Selection, HoverAmount)),
+						IGraphics::CORNER_ALL, std::min(ReivStyle::Bay::Small, Fill.h * 0.35f));
 			}
 			else if(HighlightLocal || Selected || Hover)
 				Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, HighlightLocal ? 0.25f : 0.50f), IGraphics::CORNER_ALL, RoundRadius);
@@ -1064,8 +1063,10 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				const auto &Profile = GameClient()->m_LocalProfile;
 				const auto *pPeer = Own ? nullptr : GameClient()->ReivServerPeer(pInfo->m_ClientId);
 				const auto &Combat = Profile.Combat(CLocalProfile::FNG);
-				const uint64_t Kills = Fng && Own ? Combat.m_Kills : Fng && pPeer ? pPeer->m_Kills : std::max(0, Observed.m_SessionKills);
-				const uint64_t Deaths = Fng && Own ? Combat.m_Deaths : Fng && pPeer ? pPeer->m_Deaths : std::max(0, Observed.m_SessionDeaths);
+				const uint64_t Kills = Fng && Own ? Combat.m_Kills : Fng && pPeer ? pPeer->m_Kills :
+												    std::max(0, Observed.m_SessionKills);
+				const uint64_t Deaths = Fng && Own ? Combat.m_Deaths : Fng && pPeer ? pPeer->m_Deaths :
+												      std::max(0, Observed.m_SessionDeaths);
 				if(!Player.m_aCombat[0] || Player.m_Kills != Kills || Player.m_Deaths != Deaths)
 				{
 					Player.m_Kills = Kills;
@@ -1090,7 +1091,8 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				{
 					const bool VerifiedReiv = GameClient()->HasVerifiedReivBadge(pInfo->m_ClientId);
 					const CUIRect BadgeRect = {NameOffset, BadgeY, BadgeSize, BadgeSize};
-					Ui()->DoToolTip(&m_aPlayers[pInfo->m_ClientId].m_PlayerButtonId, &BadgeRect, VerifiedReiv ? "Reiv" : ReivBadge ? Localize("Unverified Reiv build") : GameClient()->DetectedClient(pInfo->m_ClientId));
+					Ui()->DoToolTip(&m_aPlayers[pInfo->m_ClientId].m_PlayerButtonId, &BadgeRect, VerifiedReiv ? "Reiv" : ReivBadge ? Localize("Unverified Reiv build") :
+																			 GameClient()->DetectedClient(pInfo->m_ClientId));
 				}
 
 				ColorRGBA NameColor = TextColor;
@@ -1454,7 +1456,6 @@ void CScoreboard::OnRender()
 	if(!m_Active && !GameClient()->m_Snap.m_pLocalCharacter && GameClient()->m_Hud.DeathRecapActive())
 		GameClient()->m_Hud.DrawCombatCard({Scoreboard.x, 8.0f, Scoreboard.w, 61.0f});
 
-
 	if(!m_MouseUnlocked)
 	{
 		constexpr float MouseHintSize = 26.0f;
@@ -1558,8 +1559,11 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 		{
 			const bool Danger = &Button == &pPopupContext->m_Kick;
 			const char *pIcon = Danger ? "\uF2F5" : &Button == &pPopupContext->m_SpectateButton ? "\uF06E" :
-				&Button == &pPopupContext->m_CopyName ? "\uF0C5" : &Button == &pPopupContext->m_CopySkin ? "\uF553" :
-				&Button == &pPopupContext->m_Whisper ? "\uF075" : &Button == &pPopupContext->m_Swap ? "\uF362" : "\uF007";
+							&Button == &pPopupContext->m_CopyName               ? "\uF0C5" :
+							&Button == &pPopupContext->m_CopySkin               ? "\uF553" :
+							&Button == &pPopupContext->m_Whisper                ? "\uF075" :
+							&Button == &pPopupContext->m_Swap                   ? "\uF362" :
+													      "\uF007";
 			CUIRect Caption = Bay::Face(pUi, pScoreboard->Graphics(), &Button, Rect, Bay::ERole::Segment);
 			CUIRect Icon;
 			Caption.VMargin(6, &Caption);
@@ -1675,8 +1679,9 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 			}
 			pProfile = &Player;
 		}
-		const char *pProfileId = pPeer && !pPeer->m_Id.empty() ? pPeer->m_Id.c_str() :
-			pProfile && pScoreboard->GameClient()->HasVerifiedReivBadge(pPopupContext->m_ClientId) ? pProfile->m_Id.c_str() : nullptr;
+		const char *pProfileId = pPeer && !pPeer->m_Id.empty()                                                          ? pPeer->m_Id.c_str() :
+					 pProfile && pScoreboard->GameClient()->HasVerifiedReivBadge(pPopupContext->m_ClientId) ? pProfile->m_Id.c_str() :
+																  nullptr;
 		if(pProfileId)
 		{
 			HasProfileAction = true;

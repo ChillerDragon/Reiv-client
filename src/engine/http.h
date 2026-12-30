@@ -60,7 +60,11 @@ public:
 	void Timeout(CTimeout Timeout) { m_Timeout = Timeout; }
 	// Skip the download if the local file is newer or as new as the remote file.
 	void MaxResponseSize(int64_t MaxResponseSize) { m_MaxResponseSize = MaxResponseSize; }
-	void Sensitive() { m_Sensitive = true; m_LogProgress = HTTPLOG::NONE; }
+	void Sensitive()
+	{
+		m_Sensitive = true;
+		m_LogProgress = HTTPLOG::NONE;
+	}
 	std::optional<int64_t> RetryAfterSeconds() const { return m_RetryAfter; }
 	void LogProgress(HTTPLOG LogProgress) { m_LogProgress = LogProgress; }
 	void SkipByFileTime(bool SkipByFileTime) { m_SkipByFileTime = SkipByFileTime; }

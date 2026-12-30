@@ -471,7 +471,8 @@ public:
 
 	struct SCommand_WorldMotionBlur : public SCommand
 	{
-		SCommand_WorldMotionBlur() : SCommand(CMD_WORLD_MOTION_BLUR) {}
+		SCommand_WorldMotionBlur() :
+			SCommand(CMD_WORLD_MOTION_BLUR) {}
 		int m_Strength = 0;
 	};
 

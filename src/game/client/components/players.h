@@ -3,10 +3,11 @@
 #ifndef GAME_CLIENT_COMPONENTS_PLAYERS_H
 #define GAME_CLIENT_COMPONENTS_PLAYERS_H
 #include <generated/protocol.h>
-#include <array>
 
 #include <game/client/component.h>
 #include <game/client/render.h>
+
+#include <array>
 
 class CPlayers : public CComponent
 {
@@ -51,7 +52,11 @@ class CPlayers : public CComponent
 		int m_IdleAnimation = 0;
 		int m_PreviousIdleAnimation = -1;
 		float m_IdleAnimationBlend = 0.0f;
-		struct STrailPoint { vec2 m_Pos{}; int64_t m_Time = 0; };
+		struct STrailPoint
+		{
+			vec2 m_Pos{};
+			int64_t m_Time = 0;
+		};
 		std::array<STrailPoint, 192> m_aTrail{};
 		int m_TrailHead = 0;
 		int64_t m_TrailStoppedAt = 0;
